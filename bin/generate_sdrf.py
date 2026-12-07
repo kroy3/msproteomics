@@ -189,7 +189,8 @@ def generate_sdrf(input_csv, params, output_path, database):
             sample = row["sample"]
             filepath = row["spectra"]
             label = row.get("label", "")
-            fraction = row.get("fraction", "1")
+            # a blank cell is fraction 1, as in parseSamplesheet (the row's meta.fraction)
+            fraction = (row.get("fraction") or "").strip() or "1"
             replicate = row.get("_replicate", "1")
 
             # Determine label
