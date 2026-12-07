@@ -554,6 +554,27 @@ def resolveFragPipeDatabaseChannels(entry, pipeline_params) {
 }
 
 /**
+ * DIA-NN experimental design in the quantms two-section format read by QUANTMSUTILS_DIANN2MZTAB:
+ * file table (Fraction_Group, Fraction, Spectra_Filepath, Label, Sample), an empty line,
+ * then the sample table (Sample, MSstats_Condition, MSstats_BioReplicate).
+ * Spectra_Filepath is the name of the file DIA-NN reads (after FILE_PREPARATION), Sample the sample's number:
+ * diann2mztab reads it as an integer (quantmsutils diann2mztab.py convert_to_mztab: index_ref["study_variable"].astype("int")).
+ * Condition defaults to the sample name (parseSamplesheet). MSstats_BioReplicate (MSstats' BioReplicate) defaults to
+ * the sample's number: MSstats takes runs of one BioReplicate as one subject, so one shared default would make the
+ * samples of a condition one subject (and one subject measured in every condition).
+ *
+ * @param rows List of [meta, file name], sorted by file name
+ * @return Experimental design text
+ */
+def diannExperimentalDesign(rows) {
+    def sample_index = rows.collect { meta, _name -> meta.sample }.unique().withIndex().collectEntries { name, i -> [name, i + 1] }
+    def file_lines   = rows.collect { meta, name -> "1\t${meta.fraction}\t${name}\t1\t${sample_index[meta.sample]}" }
+    def sample_lines = rows.collect { meta, _name -> "${sample_index[meta.sample]}\t${meta.condition}\t${meta.bioreplicate ?: sample_index[meta.sample]}" }.unique()
+    return ((["Fraction_Group\tFraction\tSpectra_Filepath\tLabel\tSample"] + file_lines + [""] +
+        ["Sample\tMSstats_Condition\tMSstats_BioReplicate"] + sample_lines).join('\n') + '\n')
+}
+
+/**
  * Generate the SDRF bookkeeping JSON from pipeline params.
  *
  * @param pipeline_params Pipeline params map

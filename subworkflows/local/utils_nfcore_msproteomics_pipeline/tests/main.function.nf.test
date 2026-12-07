@@ -964,4 +964,52 @@ nextflow_function {
             )
         }
     }
+
+    test("diannExperimentalDesign - without bioreplicate each sample is its own MSstats BioReplicate") {
+        function "diannExperimentalDesign"
+        when {
+            function {
+                """
+                input[0] = [
+                    [[sample: 'ctrl_1', condition: 'control', fraction: 1], 'ctrl_1.mzML'],
+                    [[sample: 'ctrl_2', condition: 'control', fraction: 1], 'ctrl_2.mzML'],
+                    [[sample: 'trt_1', condition: 'treated', fraction: 1], 'trt_1.mzML'],
+                    [[sample: 'trt_2', condition: 'treated', fraction: 1], 'trt_2.mzML']
+                ]
+                """
+            }
+        }
+        then {
+            def sample_table = function.result.split('\n\n')[1].readLines()
+            assertAll(
+                { assert function.success },
+                { assert sample_table == ['Sample\tMSstats_Condition\tMSstats_BioReplicate', '1\tcontrol\t1', '2\tcontrol\t2', '3\ttreated\t3', '4\ttreated\t4'] },
+                { assert snapshot(function.result).match() }
+            )
+        }
+    }
+
+    test("diannExperimentalDesign - samplesheet bioreplicate and fractions") {
+        function "diannExperimentalDesign"
+        when {
+            function {
+                """
+                input[0] = [
+                    [[sample: 'ctrl_1', condition: 'control', fraction: 1, bioreplicate: 1], 'ctrl_1_f1.mzML'],
+                    [[sample: 'ctrl_1', condition: 'control', fraction: 2, bioreplicate: 1], 'ctrl_1_f2.mzML'],
+                    [[sample: 'trt_1', condition: 'treated', fraction: 1, bioreplicate: 1], 'trt_1_f1.mzML'],
+                    [[sample: 'trt_1', condition: 'treated', fraction: 2, bioreplicate: 1], 'trt_1_f2.mzML']
+                ]
+                """
+            }
+        }
+        then {
+            def sample_table = function.result.split('\n\n')[1].readLines()
+            assertAll(
+                { assert function.success },
+                { assert sample_table == ['Sample\tMSstats_Condition\tMSstats_BioReplicate', '1\tcontrol\t1', '2\ttreated\t1'] },
+                { assert snapshot(function.result).match() }
+            )
+        }
+    }
 }

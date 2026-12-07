@@ -33,6 +33,8 @@ The samplesheet must contain the following columns:
 | `data_type`    | FragPipe data type: `DDA`, `DDA+`, `DIA`, `DIA-Quant`, `DIA-Lib` or `GPF-DIA` (the manifest's 4th column)   | No       |
 
 Compressed spectra and `.dia` files are for `--mode diann` only.
+In `--mode diann`, `bioreplicate` is MSstats' `BioReplicate` (the subject a run measures); when blank it is the sample's number, so each sample is its own subject.
+Give two samples the same `bioreplicate` only when they measure the same subject (MSstats then treats a `bioreplicate` shared across conditions as a repeated-measures design).
 `--mode fragpipe` takes `.raw`, `.mzML` and Bruker `.d` LC-MS files and stops with an error on anything else (FragPipe 24.0 itself reads no compressed files).
 Each Thermo `.raw` is converted to mzML with ThermoRawFileParser (`FRAGPIPE_RAW_TO_MZML`) before FragPipe runs, in both `--fragpipe_mode` values and the TMT label check: FragPipe never gets a `.raw`, because Thermo RawFileReader (batmass-io under Mono) misreads a staged symlink ("No open raw file", 0 scans). A Bruker `.d` goes to MSFragger as given (it needs the `.d` for ion mobility).
 FragPipe workflows group files like FragPipe's `InputLcmsFile.getGroup()`.
