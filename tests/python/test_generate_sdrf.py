@@ -70,3 +70,44 @@ class TestDataFile(unittest.TestCase):
                     # the qpx export's run of the SDRF row is the run the search engine reports
                     expected = "sample" if fmt.lower() in ("raw", "mzml", "mzxml", "mgf", "d", "dia") else f"sample.{fmt}"
                     self.assertEqual(qpx_export_lib.run_file_stem(row["comment[data file]"]), expected)
+
+
+class TestModifications(unittest.TestCase):
+    """--fixed_mods / --variable_mods are comma-separated: one comment[modification parameters] column each."""
+
+    def mod_columns(self, fixed_mods, variable_mods):
+        with tempfile.TemporaryDirectory() as tmp:
+            sheet = Path(tmp) / "s.csv"
+            sheet.write_text("sample,spectra\nA,a.mzML\n")
+            out = Path(tmp) / "out.sdrf.tsv"
+            params = {"organism": "Homo sapiens", "fixed_mods": fixed_mods, "variable_mods": variable_mods}
+            gs.generate_sdrf(str(sheet), params, str(out), str(FIXTURES / "test.fasta"))
+            with open(out, newline="") as fh:
+                header, row = list(csv.reader(fh, delimiter="\t"))
+            self.assertEqual(len(header), len(row))
+            return [cell for name, cell in zip(header, row) if name == "comment[modification parameters]"]
+
+    def test_comma_separated_mods_get_one_column_each(self):
+        # conf/variants/diaphos.config
+        self.assertEqual(
+            self.mod_columns("Carbamidomethyl (C)", "Oxidation (M),Phospho (S),Phospho (T),Phospho (Y)"),
+            [
+                "NT=Carbamidomethyl (C);MT=fixed",
+                "NT=Oxidation (M);MT=variable",
+                "NT=Phospho (S);MT=variable",
+                "NT=Phospho (T);MT=variable",
+                "NT=Phospho (Y);MT=variable",
+            ],
+        )
+
+    def test_one_mod_each_keeps_one_fixed_and_one_variable_column(self):
+        self.assertEqual(
+            self.mod_columns("Carbamidomethyl (C)", "Oxidation (M)"),
+            ["NT=Carbamidomethyl (C);MT=fixed", "NT=Oxidation (M);MT=variable"],
+        )
+
+    def test_no_mods_leave_the_fixed_and_variable_columns_empty(self):
+        # the pipeline default: no --fixed_mods, --variable_mods 'Oxidation (M)'
+        self.assertEqual(self.mod_columns("", "Oxidation (M)"), ["", "NT=Oxidation (M);MT=variable"])
+        self.assertEqual(self.mod_columns("", ""), ["", ""])
+        self.assertEqual(self.mod_columns(None, " , "), ["", ""])
