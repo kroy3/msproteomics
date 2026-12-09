@@ -42,6 +42,25 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class TestFraction(unittest.TestCase):
+    """comment[fraction identifier] is the samplesheet fraction, 1 when blank or absent (parseSamplesheet)."""
+
+    def fractions(self, samplesheet):
+        with tempfile.TemporaryDirectory() as tmp:
+            sheet = Path(tmp) / "s.csv"
+            sheet.write_text(samplesheet)
+            out = Path(tmp) / "out.sdrf.tsv"
+            gs.generate_sdrf(str(sheet), {"organism": "Homo sapiens"}, str(out), str(FIXTURES / "test.fasta"))
+            with open(out, newline="") as fh:
+                return [r["comment[fraction identifier]"] for r in csv.DictReader(fh, delimiter="\t")]
+
+    def test_blank_fraction_cell_is_fraction_1(self):
+        self.assertEqual(self.fractions("sample,spectra,fraction\nA,a.mzML,\nB,b.mzML,2\n"), ["1", "2"])
+
+    def test_no_fraction_column_is_fraction_1(self):
+        self.assertEqual(self.fractions("sample,spectra\nA,a.mzML\n"), ["1"])
+
+
 class TestDataFile(unittest.TestCase):
     """comment[data file] is the decompressed run file (what DIA-NN / FragPipe and qpx name the run)."""
 
