@@ -175,6 +175,27 @@ def assign_replicates(rows):
         row["_replicate"] = value
 
 
+def assay_names(rows):
+    """
+    The SDRF assay name of each row: one name per MS run.
+
+    SDRF-Proteomics requires source name + assay name + comment[label] to be unique, and the assay name
+    names one MS run. A sample with one row per label keeps its name; a sample whose rows repeat a label
+    (fractions or injections, one data file each) gets <sample>_<data file stem> per row.
+    """
+    rows_per_label = defaultdict(int)
+    for row in rows:
+        rows_per_label[(row["sample"], row.get("label", ""))] += 1
+    names = []
+    for row in rows:
+        if rows_per_label[(row["sample"], row.get("label", ""))] == 1:
+            names.append(row["sample"])
+        else:
+            stem = os.path.splitext(ARCHIVE_SUFFIX.sub("", os.path.basename(row["spectra"])))[0]
+            names.append(f"{row['sample']}_{stem}")
+    return names
+
+
 def generate_sdrf(input_csv, params, output_path, database):
     """
     Generate SDRF file from CSV samplesheet and experiment parameters.
@@ -225,7 +246,7 @@ def generate_sdrf(input_csv, params, output_path, database):
         writer = csv.writer(f, delimiter="\t")
         writer.writerow(header)
 
-        for row in rows:
+        for row, assay_name in zip(rows, assay_names(rows)):
             sample = row["sample"]
             filepath = row["spectra"]
             label = row.get("label", "")
@@ -246,7 +267,7 @@ def generate_sdrf(input_csv, params, output_path, database):
                 "not available",                                # characteristics[disease]
                 "not applicable",                               # characteristics[cell type]
                 replicate,                                      # characteristics[biological replicate]
-                sample,                                         # assay name
+                assay_name,                                     # assay name
                 "proteomic profiling by mass spectrometry",     # technology type
                 label_str,                                      # comment[label]
                 ARCHIVE_SUFFIX.sub("", os.path.basename(filepath)),  # comment[data file]
