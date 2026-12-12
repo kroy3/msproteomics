@@ -53,16 +53,19 @@ MSSTATS_IN_HEADER = (
 
 @requires_rscript
 class TestParseContrasts(unittest.TestCase):
-    def contrasts(self, contrast_str, levels, control):
-        out = subprocess.run(
+    def run_contrasts(self, contrast_str, levels, control):
+        return subprocess.run(
             ["Rscript", "--vanilla", "-e", DRIVER, str(SCRIPT), contrast_str, ",".join(levels), control],
             capture_output=True,
             text=True,
         )
+
+    def contrasts(self, contrast_str, levels, control):
+        out = self.run_contrasts(contrast_str, levels, control)
         self.assertEqual(out.returncode, 0, out.stderr)
         rows = list(csv.reader(io.StringIO(out.stdout)))
         self.assertEqual(rows[0][1:], levels)
-        return {row[0]: [int(v) for v in row[1:]] for row in rows[1:]}
+        return {row[0]: [float(v) for v in row[1:]] for row in rows[1:]}
 
     def test_pairwise_without_reference_is_every_pair(self):
         self.assertEqual(
@@ -85,6 +88,32 @@ class TestParseContrasts(unittest.TestCase):
 
     def test_explicit_contrasts(self):
         self.assertEqual(self.contrasts("B-A;C-A", ["A", "B", "C"], ""), {"B-A": [-1, 1, 0], "C-A": [-1, 0, 1]})
+
+    def test_explicit_contrasts_numeric_conditions(self):
+        # R read "2-1" as the number 1, a row of 1s that compares nothing
+        self.assertEqual(
+            self.contrasts("2-1;3-1", ["1", "2", "3"], ""), {"2-1": [-1, 1, 0], "3-1": [-1, 0, 1]}
+        )
+
+    def test_explicit_contrasts_logical_conditions(self):
+        # R read "TRUE-FALSE" as TRUE - FALSE = 1
+        self.assertEqual(self.contrasts("TRUE-FALSE", ["FALSE", "TRUE", "x"], ""), {"TRUE-FALSE": [-1, 1, 0]})
+
+    def test_explicit_contrasts_conditions_that_are_not_r_names(self):
+        # "10uM-0uM" stopped with a parse error; conditions containing '-' match longest name first
+        self.assertEqual(
+            self.contrasts("10uM-0uM;(10uM+1uM)/2-0uM", ["0uM", "1uM", "10uM"], ""),
+            {"10uM-0uM": [-1, 0, 1], "(10uM+1uM)/2-0uM": [-1, 0.5, 0.5]},
+        )
+        self.assertEqual(self.contrasts("WT-1 - KO-1", ["KO-1", "WT-1", "WT"], ""), {"WT-1 - KO-1": [-1, 1, 0]})
+
+    def test_explicit_contrast_naming_no_condition_stops(self):
+        out = self.run_contrasts("A-pi", ["A", "B"], "")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("'pi', not a condition of the input", out.stderr)
+        out = self.run_contrasts("1", ["A", "B"], "")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("names no condition of the input", out.stderr)
 
 
 @requires_rscript

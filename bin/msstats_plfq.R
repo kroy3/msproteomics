@@ -20,7 +20,7 @@ initialize_msstats <- function(usage) {
     args <- commandArgs(trailingOnly = TRUE)
     if (length(args) < 1) {
         print(usage)
-        stop("At least the first argument must be supplied (input csv).n", call. = FALSE)
+        stop("At least the first argument must be supplied (input csv).", call. = FALSE)
     }
     if (length(args) < 2) {
         args[2] <- "pairwise"
@@ -65,7 +65,7 @@ parse_contrasts <- function(l, contrast_str, lvls) {
         } else {
             control <- which(as.character(lvls) == control_str)
             if (length(control) == 0) {
-                stop("Control condition not part of found levels.n", call. = FALSE)
+                stop("Control condition not part of found levels.", call. = FALSE)
             }
             contrast_mat <- matrix(nrow = l - 1, ncol = l, dimnames = list(Contrasts = rep(NA, l - 1), Levels = lvls))
             c <- 1
@@ -114,17 +114,72 @@ make_contrasts <- function(contrasts, levels) {
         stop("No contrasts given")
     }
 
-    levelsenv <- new.env()
+    # emptyenv() as parent: a name that is not a condition is an error, not R's T, pi or c
+    levelsenv <- new.env(parent = emptyenv())
     for (i in 1:l) {
         assign(levels[i], indicatorRow(i,l), pos=levelsenv)
+    }
+    # the arithmetic a contrast may use, looked up in levelsenv's own frame
+    for (op in c("+", "-", "*", "/", "(")) {
+        assign(op, get(op, envir = baseenv()), pos = levelsenv)
     }
 
     contrastmat <- matrix(0, l, ncontr, dimnames=list(Levels=levels,Contrasts=contrasts))
     for (j in 1:ncontr) {
-        contrastsj <- parse(text=contrasts[j])
-        contrastmat[,j] <- eval(contrastsj, envir=levelsenv)
+        contrastsj <- parse(text = quote_levels(contrasts[j], levels))
+        unknown <- setdiff(all.vars(contrastsj), levels)
+        if (length(unknown) > 0) {
+            stop(paste0("Contrast '", contrasts[j], "' names ", paste0("'", unknown, "'", collapse = ", "),
+                        ", not a condition of the input (conditions: ", paste(levels, collapse = ", "), ")"),
+                 call. = FALSE)
+        }
+        row <- eval(contrastsj, envir = levelsenv)
+        if (length(row) != l) {
+            stop(paste0("Contrast '", contrasts[j], "' names no condition of the input (conditions: ",
+                        paste(levels, collapse = ", "), ")"), call. = FALSE)
+        }
+        contrastmat[,j] <- row
     }
     return(t(contrastmat))
+}
+
+#' Quote the condition names in one contrast so R reads each as a name
+#'
+#' Conditions are the samplesheet's text: 1, 2, TRUE, 10uM or WT-1 are not R names, and
+#' parse() would read "2-1" as the number 1 and "TRUE-FALSE" as 1, a row that compares nothing.
+#' A condition is matched, longest name first, where it starts and ends at the contrast's start or
+#' end, a space or one of + - * / ( ).
+#'
+#' @param contrast one contrast, e.g. "2-1" or "WT-1 - KO-1"
+#' @param levels the input's conditions
+#'
+#' @return the contrast with each condition backquoted, e.g. "`2`-`1`"
+quote_levels <- function(contrast, levels) {
+    boundary <- c("", " ", "\t", "+", "-", "*", "/", "(", ")")
+    ordered <- levels[order(nchar(levels), decreasing = TRUE)]
+    out <- character(0)
+    i <- 1
+    n <- nchar(contrast)
+    while (i <= n) {
+        matched <- NA_character_
+        if (substr(contrast, i - 1, i - 1) %in% boundary) {
+            for (lvl in ordered) {
+                end <- i + nchar(lvl) - 1
+                if (substr(contrast, i, end) == lvl && substr(contrast, end + 1, end + 1) %in% boundary) {
+                    matched <- lvl
+                    break
+                }
+            }
+        }
+        if (is.na(matched)) {
+            out <- c(out, substr(contrast, i, i))
+            i <- i + 1
+        } else {
+            out <- c(out, paste0("`", gsub("([`\\\\])", "\\\\\\1", matched), "`"))
+            i <- i + nchar(matched)
+        }
+    }
+    return(paste(out, collapse = ""))
 }
 
 #' Get missing samples by condition
