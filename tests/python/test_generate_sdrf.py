@@ -91,6 +91,39 @@ class TestDataFile(unittest.TestCase):
                     self.assertEqual(qpx_export_lib.run_file_stem(row["comment[data file]"]), expected)
 
 
+class TestTechnicalReplicate(unittest.TestCase):
+    """comment[technical replicate]: repeated injections of one sample, fraction and label are numbered 1, 2, ..."""
+
+    def technical_replicates(self, samplesheet):
+        with tempfile.TemporaryDirectory() as tmp:
+            sheet = Path(tmp) / "s.csv"
+            sheet.write_text(samplesheet)
+            out = Path(tmp) / "out.sdrf.tsv"
+            gs.generate_sdrf(str(sheet), {"organism": "Homo sapiens"}, str(out), str(FIXTURES / "test.fasta"))
+            with open(out, newline="") as fh:
+                return [r["comment[technical replicate]"] for r in csv.DictReader(fh, delimiter="\t")]
+
+    def test_one_file_per_sample_is_technical_replicate_1(self):
+        self.assertEqual(self.technical_replicates("sample,spectra\nA,a.mzML\nB,b.mzML\n"), ["1", "1"])
+
+    def test_injections_of_one_sample_are_numbered(self):
+        sheet = "sample,spectra,condition\nA,a1.mzML,ctrl\nB,b1.mzML,trt\nA,a2.mzML,ctrl\nA,a3.mzML,ctrl\n"
+        self.assertEqual(self.technical_replicates(sheet), ["1", "1", "2", "3"])
+
+    def test_fractions_of_one_sample_are_one_technical_replicate(self):
+        sheet = "sample,spectra,fraction\nA,a_f1.mzML,1\nA,a_f2.mzML,2\n"
+        self.assertEqual(self.technical_replicates(sheet), ["1", "1"])
+
+    def test_injections_of_a_fractionated_sample_are_numbered_per_fraction(self):
+        # a blank fraction is fraction 1, as in parseSamplesheet
+        sheet = "sample,spectra,fraction\nA,a_f1_r1.mzML,1\nA,a_f2_r1.mzML,2\nA,a_f1_r2.mzML,\nA,a_f2_r2.mzML,2\n"
+        self.assertEqual(self.technical_replicates(sheet), ["1", "1", "2", "2"])
+
+    def test_channels_of_one_file_are_technical_replicate_1(self):
+        sheet = "sample,spectra,label\nS1,plex1.mzML,TMT126\nS2,plex1.mzML,TMT127N\n"
+        self.assertEqual(self.technical_replicates(sheet), ["1", "1"])
+
+
 class TestModifications(unittest.TestCase):
     """--fixed_mods / --variable_mods are comma-separated: one comment[modification parameters] column each."""
 

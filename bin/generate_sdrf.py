@@ -175,6 +175,20 @@ def assign_replicates(rows):
         row["_replicate"] = value
 
 
+def assign_technical_replicates(rows):
+    """
+    Set each row's technical replicate (row["_technical_replicate"]).
+
+    Rows of one sample with the same fraction and label are repeated injections of one prepared
+    sample: they are numbered 1, 2, ... in samplesheet order. Any other row is technical replicate 1.
+    """
+    seen = defaultdict(int)
+    for row in rows:
+        key = (row["sample"], (row.get("fraction") or "").strip() or "1", row.get("label", ""))
+        seen[key] += 1
+        row["_technical_replicate"] = str(seen[key])
+
+
 def generate_sdrf(input_csv, params, output_path, database):
     """
     Generate SDRF file from CSV samplesheet and experiment parameters.
@@ -203,6 +217,8 @@ def generate_sdrf(input_csv, params, output_path, database):
 
     # Biological replicate of each row (samplesheet bioreplicate, else one number per sample)
     assign_replicates(rows)
+    # Technical replicate of each row (repeated injections of one sample, fraction and label)
+    assign_technical_replicates(rows)
 
     # Extract experiment params
     # --organism / iProteome organism, else FragPipe's guess from the searched FASTA's OS= headers
@@ -251,7 +267,7 @@ def generate_sdrf(input_csv, params, output_path, database):
                 label_str,                                      # comment[label]
                 ARCHIVE_SUFFIX.sub("", os.path.basename(filepath)),  # comment[data file]
                 filepath,                                       # comment[file uri]
-                "1",                                            # comment[technical replicate]
+                row["_technical_replicate"],                    # comment[technical replicate]
                 fraction,                                       # comment[fraction identifier]
                 map_enzyme(enzyme),                             # comment[cleavage agent details]
                 instrument or "NT=mass spectrometer;AC=MS:1000031",  # comment[instrument]
