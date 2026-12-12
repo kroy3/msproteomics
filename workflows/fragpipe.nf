@@ -29,7 +29,7 @@ include { QPXFRAGPIPE } from '../modules/local/qpxfragpipe/main'
 include { TMTANNDATA  } from '../modules/local/tmtanndata/main'
 
 // FragPipe utilities
-include { msfraggerConsoleLogs; subMzmlWeights; generateFragpipeManifest; fragpipeManifestEntries; parseSamplesheet; speclibOrDiannRuns; checkDiaPreprocessing; uniqueSpectraFiles; requireFragpipeLcmsFiles; tmtAnnotationLines; fragpipeWorkflowProperties; qpxFragpipeExport; pmultiqcFragpipeInputs } from '../subworkflows/local/utils_nfcore_msproteomics_pipeline/fragpipe_utils'
+include { msfraggerConsoleLogs; sdrfAcquisitionMethods; subMzmlWeights; generateFragpipeManifest; fragpipeManifestEntries; parseSamplesheet; speclibOrDiannRuns; checkDiaPreprocessing; uniqueSpectraFiles; requireFragpipeLcmsFiles; tmtAnnotationLines; fragpipeWorkflowProperties; qpxFragpipeExport; pmultiqcFragpipeInputs } from '../subworkflows/local/utils_nfcore_msproteomics_pipeline/fragpipe_utils'
 
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -77,7 +77,8 @@ workflow MSPROTEOMICS_FRAGPIPE {
 
     GENERATESDRFFROMSAMPLESHEET(
         channel.fromPath(params.input, checkIfExists: true),
-        generateSdrfBookkeeping(params, resolveOrganism(proteome, params)),
+        // DIA files of a FragPipe run (samplesheet data_type) are DIA in the SDRF, not the mode's DDA
+        generateSdrfBookkeeping(params, resolveOrganism(proteome, params), sdrfAcquisitionMethods(samplesheet_rows)),
         file(fragpipe_database, glob: false, checkIfExists: true)
     )
 

@@ -823,6 +823,7 @@ nextflow_function {
                 """
                 input[0] = [mode: 'fragpipe', precursor_mass_tolerance: 10, precursor_mass_tolerance_unit: 'ppm', fragment_mass_tolerance: 20, fragment_mass_tolerance_unit: 'ppm']
                 input[1] = 'Mus musculus'
+                input[2] = [:]
                 """
             }
         }
@@ -832,6 +833,27 @@ nextflow_function {
                 { assert function.success },
                 { assert new groovy.json.JsonSlurper().parseText(function.result).acquisition_method == 'DDA' },
                 { assert snapshot(function.result).match() }
+            )
+        }
+    }
+
+    test("generateSdrfBookkeeping - per-file acquisition methods are passed to the SDRF script") {
+        function "generateSdrfBookkeeping"
+        when {
+            function {
+                """
+                input[0] = [mode: 'fragpipe', precursor_mass_tolerance: 10, precursor_mass_tolerance_unit: 'ppm', fragment_mass_tolerance: 20, fragment_mass_tolerance_unit: 'ppm']
+                input[1] = 'Homo sapiens'
+                input[2] = ['a.mzML': 'DDA', 'b.mzML': 'DIA']
+                """
+            }
+        }
+        then {
+            def json = new groovy.json.JsonSlurper().parseText(function.result)
+            assertAll(
+                { assert function.success },
+                { assert json.acquisition_method == 'DDA' },
+                { assert json.acquisition_by_file == ['a.mzML': 'DDA', 'b.mzML': 'DIA'] }
             )
         }
     }

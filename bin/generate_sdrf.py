@@ -212,6 +212,8 @@ def generate_sdrf(input_csv, params, output_path, database):
     variable_mods = params.get("variable_mods", "")
     instrument = params.get("instrument", "")
     acquisition = params.get("acquisition_method", "DDA")
+    # --mode fragpipe: each file's method from its FragPipe data type (a DIA file of a FragPipe run is DIA)
+    acquisition_by_file = params.get("acquisition_by_file") or {}
     precursor_tol = params.get("precursor_mass_tolerance", "20 ppm")
     fragment_tol = params.get("fragment_mass_tolerance", "20 ppm")
     dissociation = params.get("dissociation_method", "HCD")
@@ -256,7 +258,7 @@ def generate_sdrf(input_csv, params, output_path, database):
                 map_enzyme(enzyme),                             # comment[cleavage agent details]
                 instrument or "NT=mass spectrometer;AC=MS:1000031",  # comment[instrument]
                 *mod_cells,                                     # comment[modification parameters] (each)
-                map_acquisition(acquisition),                   # comment[proteomics data acquisition method]
+                map_acquisition(acquisition_by_file.get(os.path.basename(filepath), acquisition)),  # comment[proteomics data acquisition method]
                 map_dissociation(dissociation),                 # comment[dissociation method]
                 precursor_tol,                                  # comment[precursor mass tolerance]
                 fragment_tol,                                   # comment[fragment mass tolerance]

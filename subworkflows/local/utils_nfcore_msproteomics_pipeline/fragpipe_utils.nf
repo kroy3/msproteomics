@@ -155,6 +155,17 @@ def fragpipeDataTypes() {
 }
 
 /**
+ * Acquisition method of each samplesheet file, for the bookkeeping SDRF: DDA for FragPipe's DDA and
+ * DDA+ files (DDA+ is a search mode for DDA data), DIA for DIA, DIA-Quant, DIA-Lib and GPF-DIA files.
+ *
+ * @param rows parseSamplesheet rows ([meta, spectra], meta.data_type resolved)
+ * @return Map of spectra file name -> 'DDA' or 'DIA'
+ */
+def sdrfAcquisitionMethods(rows) {
+    return rows.collectEntries { meta, spectra -> [spectra.name, meta.data_type in ['DDA', 'DDA+'] ? 'DDA' : 'DIA'] }
+}
+
+/**
  * Data type of one LC-MS file (InputLcmsFile constructor, InputLcmsFile.java:53-76).
  * A samplesheet value is one of fragpipeDataTypes() (assets/schema_input.json enforces it);
  * a blank value is guessed from the path as FragPipe does for a manifest line without a type.

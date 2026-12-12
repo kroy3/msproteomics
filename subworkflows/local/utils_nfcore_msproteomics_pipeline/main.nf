@@ -592,9 +592,11 @@ def diannExperimentalDesign(rows) {
  *
  * @param pipeline_params Pipeline params map
  * @param organism Standard organism name (resolveOrganism)
+ * @param acquisition_by_file Map of spectra file name -> 'DDA' or 'DIA' (--mode fragpipe: each file's
+ *        FragPipe data type, sdrfAcquisitionMethods); empty: every file has the mode's method
  * @return JSON string with SDRF metadata
  */
-def generateSdrfBookkeeping(pipeline_params, organism) {
+def generateSdrfBookkeeping(pipeline_params, organism, acquisition_by_file) {
     def params_map = [
         organism:                  organism,
         enzyme:                    pipeline_params.enzyme ?: 'Trypsin/P',
@@ -606,6 +608,9 @@ def generateSdrfBookkeeping(pipeline_params, organism) {
         fragment_mass_tolerance:   "${pipeline_params.fragment_mass_tolerance} ${pipeline_params.fragment_mass_tolerance_unit}",
         dissociation_method:       pipeline_params.dissociation_method ?: 'HCD'
     ]
+    if (acquisition_by_file) {
+        params_map.acquisition_by_file = acquisition_by_file
+    }
     return groovy.json.JsonOutput.toJson(params_map)
 }
 

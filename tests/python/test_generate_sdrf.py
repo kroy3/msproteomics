@@ -91,6 +91,33 @@ class TestDataFile(unittest.TestCase):
                     self.assertEqual(qpx_export_lib.run_file_stem(row["comment[data file]"]), expected)
 
 
+class TestAcquisitionMethod(unittest.TestCase):
+    """comment[proteomics data acquisition method] is each file's method (FragPipe data type), else the mode's."""
+
+    COLUMN = "comment[proteomics data acquisition method]"
+
+    def methods(self, params: dict) -> dict:
+        with tempfile.TemporaryDirectory() as tmp:
+            sheet = Path(tmp) / "s.csv"
+            sheet.write_text("sample,spectra,condition\nA,/data/a_dda.mzML,c1\nB,s3://bucket/b_dia.mzML,c1\n")
+            out = Path(tmp) / "out.sdrf.tsv"
+            gs.generate_sdrf(str(sheet), {"organism": "Homo sapiens", **params}, str(out), str(FIXTURES / "test.fasta"))
+            with open(out, newline="") as fh:
+                return {row["comment[data file]"]: row[self.COLUMN] for row in csv.DictReader(fh, delimiter="\t")}
+
+    def test_without_per_file_methods_every_row_has_the_mode_method(self):
+        methods = self.methods({"acquisition_method": "DIA"})
+        self.assertEqual(set(methods.values()), {gs.ACQUISITION_METHOD["DIA"]})
+
+    def test_fragpipe_dia_file_is_dia_and_dda_file_is_dda(self):
+        methods = self.methods({"acquisition_method": "DDA", "acquisition_by_file": {"a_dda.mzML": "DDA", "b_dia.mzML": "DIA"}})
+        self.assertEqual(methods, {"a_dda.mzML": gs.ACQUISITION_METHOD["DDA"], "b_dia.mzML": gs.ACQUISITION_METHOD["DIA"]})
+
+    def test_file_missing_from_the_map_has_the_mode_method(self):
+        methods = self.methods({"acquisition_method": "DDA", "acquisition_by_file": {"b_dia.mzML": "DIA"}})
+        self.assertEqual(methods["a_dda.mzML"], gs.ACQUISITION_METHOD["DDA"])
+
+
 class TestModifications(unittest.TestCase):
     """--fixed_mods / --variable_mods are comma-separated: one comment[modification parameters] column each."""
 
