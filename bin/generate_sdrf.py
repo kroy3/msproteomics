@@ -135,6 +135,20 @@ def given_bioreplicate(row):
         sys.exit(1)
 
 
+def assign_technical_replicates(rows):
+    """
+    Set each row's technical replicate (row["_technical_replicate"]).
+
+    Rows of one sample with the same fraction and label are repeated injections of one prepared
+    sample: they are numbered 1, 2, ... in samplesheet order. Any other row is technical replicate 1.
+    """
+    seen = defaultdict(int)
+    for row in rows:
+        key = (row["sample"], (row.get("fraction") or "").strip() or "1", row.get("label", ""))
+        seen[key] += 1
+        row["_technical_replicate"] = str(seen[key])
+
+
 def assign_replicates(rows):
     """
     Set each row's biological replicate (row["_replicate"]).
@@ -173,20 +187,6 @@ def assign_replicates(rows):
                 numbers[(condition, row["sample"])] = str(counters[condition])
             value = numbers[(condition, row["sample"])]
         row["_replicate"] = value
-
-
-def assign_technical_replicates(rows):
-    """
-    Set each row's technical replicate (row["_technical_replicate"]).
-
-    Rows of one sample with the same fraction and label are repeated injections of one prepared
-    sample: they are numbered 1, 2, ... in samplesheet order. Any other row is technical replicate 1.
-    """
-    seen = defaultdict(int)
-    for row in rows:
-        key = (row["sample"], (row.get("fraction") or "").strip() or "1", row.get("label", ""))
-        seen[key] += 1
-        row["_technical_replicate"] = str(seen[key])
 
 
 def generate_sdrf(input_csv, params, output_path, database):
