@@ -79,6 +79,7 @@ SDRF_COLUMNS = [
     "comment[dissociation method]",
     "comment[precursor mass tolerance]",
     "comment[fragment mass tolerance]",
+    "factor value[condition]",
 ]
 MOD_COLUMN = SDRF_COLUMNS.index("comment[modification parameters]")
 
@@ -143,6 +144,9 @@ def assign_replicates(rows):
     other rows give when they give one value; otherwise the sample gets one number for all its blank
     rows (its fractions), counted within its condition after the largest bioreplicate given there.
     A blank condition cell is the condition the sample's other rows give, when they give one.
+
+    Also sets each row's condition (row["_condition"]): that condition, else the sample name, as
+    parseSamplesheet fills a blank condition.
     """
     sample_conditions = defaultdict(set)
     for row in rows:
@@ -173,6 +177,7 @@ def assign_replicates(rows):
                 numbers[(condition, row["sample"])] = str(counters[condition])
             value = numbers[(condition, row["sample"])]
         row["_replicate"] = value
+        row["_condition"] = condition_of(row) or row["sample"]
 
 
 def generate_sdrf(input_csv, params, output_path, database):
@@ -260,6 +265,7 @@ def generate_sdrf(input_csv, params, output_path, database):
                 map_dissociation(dissociation),                 # comment[dissociation method]
                 precursor_tol,                                  # comment[precursor mass tolerance]
                 fragment_tol,                                   # comment[fragment mass tolerance]
+                row["_condition"],                              # factor value[condition]
             ]
             writer.writerow(sdrf_row)
 

@@ -64,7 +64,7 @@ Each FragPipe step is published only when the `.workflow` file runs that tool.
 <summary>Output files</summary>
 
 - `sdrf/`
-  - `<samplesheet>.sdrf.tsv`: the input samplesheet converted to SDRF, with the organism from `--organism`, the iProteome entry or the searched FASTA.
+  - `<samplesheet>.sdrf.tsv`: the input samplesheet converted to SDRF, with the organism from `--organism`, the iProteome entry or the searched FASTA, and the samplesheet `condition` (blank: the sample name) as `factor value[condition]`. In the qpx export it is the `obs` column `sdrf_factor_condition`.
 
 </details>
 
