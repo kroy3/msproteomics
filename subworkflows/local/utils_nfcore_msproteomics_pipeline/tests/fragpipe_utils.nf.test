@@ -1402,12 +1402,12 @@ nextflow_function {
                 def plus = file('/p/fragger_dda_plus.params')
                 def m = { id, group, data_type -> [id: id, group: group, data_type: data_type] }
                 input[0] = [
-                    [m('lib', 'B', 'DIA-Lib'), file('/r/lib.mzML'), dia, 'dia text'],
-                    [m('dia', 'A', 'DIA'), file('/r/dia.mzML'), dia, 'dia text'],
-                    [m('z2', 'FPOP_A01', 'DDA'), file('/r/z2.mzML'), dda, 'dda text'],
-                    [m('a1', 'FPOP_A01', 'DDA'), file('/r/a1.mzML'), dda, 'dda text'],
-                    [m('c1', 'Control_B01', 'DDA'), file('/r/c1.mzML'), dda, 'dda text'],
-                    [m('p1', 'A', 'DDA+'), file('/r/p1.mzML'), plus, 'plus text']
+                    [m.call('lib', 'B', 'DIA-Lib'), file('/r/lib.mzML'), dia, 'dia text'],
+                    [m.call('dia', 'A', 'DIA'), file('/r/dia.mzML'), dia, 'dia text'],
+                    [m.call('z2', 'FPOP_A01', 'DDA'), file('/r/z2.mzML'), dda, 'dda text'],
+                    [m.call('a1', 'FPOP_A01', 'DDA'), file('/r/a1.mzML'), dda, 'dda text'],
+                    [m.call('c1', 'Control_B01', 'DDA'), file('/r/c1.mzML'), dda, 'dda text'],
+                    [m.call('p1', 'A', 'DDA+'), file('/r/p1.mzML'), plus, 'plus text']
                 ]
                 // manifest order: z2 before a1 in their group; FPOP_A01 before Control_B01; lib (B) before dia (A)
                 input[1] = [['z2', 'FPOP_A01'], ['a1', 'FPOP_A01'], ['lib', 'B'], ['c1', 'Control_B01'], ['dia', 'A'], ['p1', 'A']]
