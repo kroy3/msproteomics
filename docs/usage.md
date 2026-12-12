@@ -108,6 +108,7 @@ The remaining rows repeat the channels for `pool1_f2.raw` (see `assets/sampleshe
 
 The pipeline internally generates an SDRF file from the samplesheet via the `GENERATESDRFFROMSAMPLESHEET` module.
 This SDRF is used for bookkeeping and compatibility with downstream tools that expect SDRF-formatted metadata.
+Each MS run is one `assay name`: the sample, or `<sample>_<data file stem>` for the fractions or injections of a sample, so that `source name`, `assay name` and `comment[label]` are unique on every row as SDRF-Proteomics requires.
 
 ## Analysis Modes
 

@@ -64,7 +64,7 @@ Each FragPipe step is published only when the `.workflow` file runs that tool.
 <summary>Output files</summary>
 
 - `sdrf/`
-  - `<samplesheet>.sdrf.tsv`: the input samplesheet converted to SDRF, with the organism from `--organism`, the iProteome entry or the searched FASTA. Each MS run has its own `assay name`: the sample, or `<sample>_<data file stem>` for the fractions or injections of a sample.
+  - `<samplesheet>.sdrf.tsv`: the input samplesheet converted to SDRF, with the organism from `--organism`, the iProteome entry or the searched FASTA.
 
 </details>
 
