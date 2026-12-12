@@ -224,4 +224,3 @@ class TestReplicate(unittest.TestCase):
         # FragPipe bioreplicate is per LC-MS file
         sheet = "sample,spectra,condition,bioreplicate\nA,a1.mzML,ctrl,1\nA,a2.mzML,ctrl,2\n"
         self.assertEqual(self.replicates(sheet), ["1", "2"])
-
