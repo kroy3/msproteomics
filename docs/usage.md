@@ -446,20 +446,14 @@ nextflow run nf-core/msproteomics -r 1.0.0 \
 
 ## Configuration Hierarchy
 
-The pipeline loads configuration files automatically based on the `--mode` parameter:
+Every mode loads the same configuration; nothing is selected by `--mode`:
 
-**DIA workflows** (`--mode diann`):
+1. `nextflow.config`: every parameter's default, the profiles, and the files it includes: `conf/base.config` (cpus, memory and time per process), `conf/iproteomes.config` (the `--proteome` entries; `conf/iproteomes_ignored.config` with `--iproteomes_ignore`) and `conf/modules.config` (each process's arguments and published files).
+2. Profiles given with `-profile`: a container engine (`docker`, `singularity`, ...) and the test profiles (`test`, `test_dia`, `test_dda_lfq`, `test_tmt`, `test_tmtq`, `test_full`).
+3. Files given with `-c`, which override the above: `conf/variants/diaphos.config` (phospho DIA search settings and larger DIA-NN resources) and `conf/instruments/*.config` (DIA-NN precursor and fragment m/z ranges for an instrument).
+4. Parameters given on the command line or with `-params-file`, which override every configuration file.
 
-1. `nextflow.config` -- root config, always loaded
-2. `conf/base_configs/diann.config` -- DIA-NN computed params and helper functions
-3. `conf/variants/*.config` -- variant-specific overrides (e.g., diaphos) applied via `-c`
-4. `conf/instruments/*.config` -- instrument-specific overrides applied via `-c`
-
-**FragPipe workflows** (`--mode fragpipe`):
-
-1. `nextflow.config` -- root config, always loaded (all params defined here)
-2. `--tmt_type` selects the TMT plex (TMT6, TMT10, TMT11, TMT16, TMT18, TMTPRO); the correct labelcheck workflow file is auto-selected
-3. `conf/instruments/*.config` -- instrument-specific overrides applied via `-c`
+In `--mode fragpipe`, the FragPipe workflow file (`--fragpipe_workflow`) holds the search and quantification settings; with `--tmt_mode labelcheck`, `--tmt_type` (`TMT6`, `TMT10`, `TMT11`, `TMT16`, `TMT18`, `TMT35` or `TMTPRO`) selects the bundled label check workflow by reagent mass (`assets/TMT-labelcheck-229.workflow` or `assets/TMT-labelcheck-304.workflow`).
 
 ## Input Files Are Never Written
 

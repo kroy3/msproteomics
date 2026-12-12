@@ -41,7 +41,7 @@ This module fits at the end of the DIA pipeline for downstream statistical analy
 
 ## Usage
 
-Used in the main `msproteomics.nf` workflow (`workflows/msproteomics.nf`) for statistical downstream analysis of DIA label-free quantification results.
+Used in the DIA workflow (`workflows/diann.nf`, `--mode diann`, unless `--skip_post_msstats`) as `MSSTATS`, for the statistical analysis of the DIA-NN label-free quantification.
 PDF plot outputs are noted as unstable.
 
 ## References

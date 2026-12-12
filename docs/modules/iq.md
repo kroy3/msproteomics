@@ -37,7 +37,7 @@ Used in the main DIA workflow for protein-level quantification after DIA-NN anal
 
 ## Usage
 
-Used in the main workflow (`workflows/msproteomics.nf`) as part of the DIA analysis path for MaxLFQ protein quantification from DIA-NN output.
+Used in the DIA workflow (`workflows/diann.nf`, `--mode diann`) for MaxLFQ protein quantification from the DIA-NN report.
 
 ## References
 

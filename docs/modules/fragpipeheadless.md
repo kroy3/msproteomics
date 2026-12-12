@@ -39,7 +39,7 @@ The licensed FragPipe image given with `--fragpipe_container`.
 
 ## Usage
 
-Used in the main workflow (`workflows/msproteomics.nf`) as a standalone all-in-one FragPipe execution.
+Used by the `fragpipe_headless_wf` subworkflow (`workflows/fragpipe.nf`, `--mode fragpipe --fragpipe_mode headless`) as a standalone all-in-one FragPipe execution.
 Provides an alternative to the modular subworkflow approach when the full FragPipe pipeline should run as a single process.
 
 ## References

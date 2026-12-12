@@ -17,11 +17,11 @@ This module supports in-memory or low-memory processing modes and configurable M
 
 ## Outputs
 
-| Channel      | Type             | Description                              |
-| ------------ | ---------------- | ---------------------------------------- |
-| mzmls_picked | tuple(val, path) | Centroided mzML file (`*.mzML`)          |
-| versions     | path             | PeakPickerHiRes version (`versions.yml`) |
-| log          | path             | Log file (`*.log`)                       |
+| Channel         | Type                          | Description                                 |
+| --------------- | ----------------------------- | ------------------------------------------- |
+| mzmls_picked    | tuple(val, path)              | Centroided mzML file (`*.mzML`)             |
+| versions_openms | tuple(process, tool, version) | PeakPickerHiRes version (topic: `versions`) |
+| log             | path                          | Log file (`*.log`)                          |
 
 ## Parameters
 
