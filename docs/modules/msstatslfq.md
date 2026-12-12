@@ -24,16 +24,16 @@ This module fits at the end of the DIA pipeline for downstream statistical analy
 
 ## Parameters
 
-| Parameter                                | Default | Description                                            |
-| ---------------------------------------- | ------- | ------------------------------------------------------ |
-| ext.args                                 | ''      | Passed as last positional argument to `msstats_plfq.R` |
-| params.contrasts                         | -       | Contrast definitions for statistical testing           |
-| params.ref_condition                     | -       | Reference condition for contrasts                      |
-| params.msstats_remove_one_feat_prot      | -       | Remove single-feature proteins                         |
-| params.msstatslfq_removeFewMeasurements  | -       | Remove features with few measurements                  |
-| params.msstatslfq_feature_subset_protein | -       | Feature subset for protein quantification              |
-| params.msstatslfq_quant_summary_method   | -       | Quantification summary method                          |
-| params.msstats_threshold                 | -       | Significance threshold                                 |
+| Parameter                                | Default    | Description                                                        |
+| ---------------------------------------- | ---------- | ------------------------------------------------------------------ |
+| ext.args                                 | ''         | Passed as last positional argument to `msstats_plfq.R`             |
+| params.contrasts                         | `pairwise` | Contrast definitions for statistical testing                       |
+| params.ref_condition                     | -          | Reference condition for contrasts                                  |
+| params.msstats_remove_one_feat_prot      | `true`     | Remove single-feature proteins                                     |
+| params.msstatslfq_removeFewMeasurements  | `true`     | Remove features with few measurements                              |
+| params.msstatslfq_feature_subset_protein | `top3`     | MSstats `featureSubset`: `all`, `top3`, `topN` or `highQuality`    |
+| params.msstatslfq_quant_summary_method   | `TMP`      | MSstats `summaryMethod`: `TMP` (Tukey's median polish) or `linear` |
+| params.msstats_threshold                 | `0.05`     | Significance threshold                                             |
 
 ## Container
 
