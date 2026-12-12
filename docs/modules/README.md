@@ -45,13 +45,14 @@ Each page is named after the module directory under `modules/local` (the process
 
 ## Protein Inference
 
-| Module                                                    | Description                                              |
-| --------------------------------------------------------- | -------------------------------------------------------- |
-| [philosopheriprophet](philosopheriprophet.md)             | Philosopher iProphet over all validated pepXMLs          |
-| [philosopherproteinprophet](philosopherproteinprophet.md) | Statistical protein inference using ProteinProphet       |
-| [philosopherfilter](philosopherfilter.md)                 | FDR filtering and report generation using Philosopher    |
-| [philosopherreport](philosopherreport.md)                 | Generate TSV reports from Philosopher workspace binaries |
-| [philosopherabacus](philosopherabacus.md)                 | Philosopher abacus multi-experiment report               |
+| Module                                                    | Description                                                    |
+| --------------------------------------------------------- | -------------------------------------------------------------- |
+| [philosopheriprophet](philosopheriprophet.md)             | Philosopher iProphet over all validated pepXMLs                |
+| [philosopherproteinprophet](philosopherproteinprophet.md) | Statistical protein inference using ProteinProphet             |
+| [philosopherfilter](philosopherfilter.md)                 | FDR filtering and report generation using Philosopher          |
+| [philosopherreport](philosopherreport.md)                 | Generate TSV reports from Philosopher workspace binaries       |
+| [philosopherabacus](philosopherabacus.md)                 | Philosopher abacus multi-experiment report                     |
+| [philosopherworkspaceclean](philosopherworkspaceclean.md) | FragPipe's "Phi wrk clean": remove a group's `.meta` workspace |
 
 ## Quantification
 
@@ -96,6 +97,9 @@ Each page is named after the module directory under `modules/local` (the process
 | [exportmatchedfragments](exportmatchedfragments.md) | FragPipe "Export matched fragments": matched fragment ions per PSM in psm.tsv      |
 | [metaproteomics](metaproteomics.md)                 | Metaproteomics database optimization and taxonomy analysis                         |
 | [speclibgen](speclibgen.md)                         | Generate spectral libraries with FragPipe's gen_con_spec_lib.py (FragPipe-SpecLib) |
+| [qpxexport](qpxexport.md)                           | DIA-NN QPX Parquet dataset to `.h5mu` and proteins `.h5ad`                         |
+| [qpxfragpipe](qpxfragpipe.md)                       | FragPipe IonQuant results to QPX Parquet, `.h5mu` and proteins `.h5ad`             |
+| [tmtanndata](tmtanndata.md)                         | TMT-Integrator abundance reports to `.h5mu` and `.h5ad`                            |
 
 ## Workflow Orchestration
 
