@@ -448,6 +448,72 @@ nextflow_function {
         }
     }
 
+    // --mode diann: DIA-NN names each run's outputs after meta.id, so two injections of one sample need two ids
+    test("parseSamplesheet - per_sample_design: injections of one sample get the file stem in their id") {
+        function "parseSamplesheet"
+        when {
+            function {
+                """
+                def fixtures = "${baseDir}/tests/fixtures"
+                def ss = new File("${outputDir}/dia_condition_one_row.csv")
+                ss.parentFile.mkdirs()
+                ss.text = new File("\${fixtures}/samplesheets/dia_condition_one_row.csv").text.replace('\${FIXTURES}', fixtures)
+                input[0] = ss.toString()
+                input[1] = "${baseDir}/assets/schema_input.json"
+                input[2] = true
+                input[3] = true
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result.collect { row -> row[0].id } == ['ctrl_1_ctrl_1', 'ctrl_1_ctrl_2', 'trt_1_trt_1', 'trt_1_trt_2', 'solo'] },
+                { assert function.result.collect { row -> row[0].sample } == ['ctrl_1', 'ctrl_1', 'trt_1', 'trt_1', 'solo'] }
+            )
+        }
+    }
+
+    test("parseSamplesheet - without per_sample_design meta.id stays the sample") {
+        function "parseSamplesheet"
+        when {
+            function {
+                """
+                def fixtures = "${baseDir}/tests/fixtures"
+                def ss = new File("${outputDir}/dia_condition_one_row.csv")
+                ss.parentFile.mkdirs()
+                ss.text = new File("\${fixtures}/samplesheets/dia_condition_one_row.csv").text.replace('\${FIXTURES}', fixtures)
+                input[0] = ss.toString()
+                input[1] = "${baseDir}/assets/schema_input.json"
+                input[2] = false
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result.collect { row -> row[0].id } == ['ctrl_1', 'ctrl_1', 'trt_1', 'trt_1', 'solo'] }
+            )
+        }
+    }
+
+    test("spectraStem - archive suffix and format extension removed") {
+        function "spectraStem"
+        when {
+            function {
+                """
+                input[0] = file('/data/a1.mzML.gz')
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result == 'a1' }
+            )
+        }
+    }
+
     test("parseSamplesheet - without per_sample_design a blank condition is the row's sample name") {
         function "parseSamplesheet"
         when {

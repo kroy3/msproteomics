@@ -564,6 +564,11 @@ def groupResultsDir(files) {
  * another had two conditions, so two lines in the design's sample table, and QUANTMSUTILS_DIANN2MZTAB failed with
  * a pandas MergeError (quantms-utils diann2mztab.py joins that table on Run with validate="many_to_one").
  *
+ * meta.id is the sample, or <sample>_f<fraction> with a fraction. With per_sample_design, rows of one sample that would
+ * share that id (several injections of a sample) get the file stem appended (<sample>_<stem>): DIA-NN names each
+ * per-file output after meta.id (--out <id>_<database>.tsv), so the runs' logs were published under one name and
+ * overwrote each other, and the PMULTIQC stub stopped on two <sample>_ms_info.parquet inputs.
+ *
  * @param input Samplesheet path (params.input)
  * @param schema Path to assets/schema_input.json
  * @param speclib_or_diann true when SpecLibGen or DIA-NN runs (see fragpipeGroup)
@@ -587,10 +592,11 @@ def parseSamplesheet(input, schema, speclib_or_diann, per_sample_design = false)
             given_condition[sample] = sample_cells.find { cells -> cells.condition != null }?.condition
         }
     }
-    return rows.collect { cells, spectra ->
+    def shared_ids = per_sample_design ? rows.collect { cells, _spectra -> samplesheetRowId(cells) }.countBy { id -> id }.findAll { _id, n -> n > 1 }.keySet() : [] as Set
+    def parsed = rows.collect { cells, spectra ->
         def condition = cells.condition != null ? cells.condition : given_condition[cells.sample]
         def meta = [
-            id:           cells.fraction ? "${cells.sample}_f${cells.fraction}".toString() : cells.sample,
+            id:           samplesheetRowId(cells) in shared_ids ? "${samplesheetRowId(cells)}_${spectraStem(spectra)}".toString() : samplesheetRowId(cells),
             sample:       cells.sample,
             condition:    condition != null ? condition : cells.sample,
             label:        cells.label,
@@ -602,6 +608,36 @@ def parseSamplesheet(input, schema, speclib_or_diann, per_sample_design = false)
         ]
         [meta, spectra]
     }
+    if (per_sample_design) {
+        def repeated = parsed.collect { meta, _spectra -> meta.id }.countBy { id -> id }.findAll { _id, n -> n > 1 }.keySet()
+        if (repeated) {
+            error("Samplesheet rows share a run id (${repeated.join(', ')}): give the LC-MS files of one sample different names")
+        }
+    }
+    return parsed
+}
+
+/**
+ * meta.id of a samplesheet row before parseSamplesheet tells injections apart: the sample, or <sample>_f<fraction>.
+ *
+ * @param cells Samplesheet row cells
+ * @return Run id
+ */
+def samplesheetRowId(cells) {
+    return cells.fraction ? "${cells.sample}_f${cells.fraction}".toString() : cells.sample
+}
+
+/**
+ * Name of a samplesheet LC-MS file without its archive suffix (.gz, .tar, .tar.gz, .zip, as DECOMPRESS
+ * unpacks it) and its format extension: a1.mzML.gz -> a1, A.d.tar.gz -> A.
+ *
+ * @param spectra Samplesheet LC-MS file
+ * @return File stem
+ */
+def spectraStem(spectra) {
+    def name = spectra.name.replaceFirst(/\.(tar\.gz|tar|gz|zip)$/, '')
+    def dot = name.lastIndexOf('.')
+    return dot < 0 ? name : name.substring(0, dot)
 }
 
 /**

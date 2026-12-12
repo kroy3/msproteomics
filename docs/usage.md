@@ -34,6 +34,7 @@ The samplesheet must contain the following columns:
 
 Compressed spectra and `.dia` files are for `--mode diann` only.
 In `--mode diann`, `condition` and `bioreplicate` are one value per sample: a value given on any of a sample's rows applies to all of them, and two different values stop the run before any file is converted.
+Several rows of one sample without different `fraction` values are injections of that sample: each is its own DIA-NN run, with outputs named `<sample>_<file stem>`, so their files need different names.
 A blank `condition` is the sample name; `bioreplicate` is MSstats' `BioReplicate` (the subject a run measures).
 A sample without a `bioreplicate` is its own subject: it gets a number after the largest given `bioreplicate` (the sample's number when no sample gives one).
 Give two samples the same `bioreplicate` only when they measure the same subject (MSstats then treats a `bioreplicate` shared across conditions as a repeated-measures design).
