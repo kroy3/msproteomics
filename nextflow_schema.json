@@ -624,7 +624,7 @@
                     "type": "string",
                     "default": "top3",
                     "description": "MSstats dataProcess featureSubset: the features summarised per protein (all, top3, topN or highQuality).",
-                    "help_text": "MSstats 4.14 accepts all, top3, topN (the n_top_feature most intense features; 3 as MSSTATS calls dataProcess) and highQuality (removes features MSstats flags as uninformative or outliers).",
+                    "help_text": "Choose all to use all features. Both top3 and topN select the three features with the highest average log intensity across runs because the pipeline uses the MSstats default of n_top_feature = 3. With highQuality, MSstats flags uninformative features and outliers and retains them for run-level summarization.",
                     "enum": ["all", "top3", "topN", "highQuality"],
                     "fa_icon": "fas fa-sort-amount-down",
                     "hidden": true

@@ -43,6 +43,9 @@ This module fits at the end of the DIA pipeline for downstream statistical analy
 | params.msstatslfq_quant_summary_method   | `TMP`      | MSstats `summaryMethod`: `TMP` (Tukey's median polish) or `linear` |
 | params.msstats_threshold                 | `0.05`     | Significance threshold                                             |
 
+With `topN`, the pipeline uses the MSstats default of three features (`n_top_feature = 3`), so `topN` and `top3` select the same features.
+With `highQuality`, MSstats flags uninformative features and outliers. The pipeline keeps them in run-level summarization because it leaves `remove_uninformative_feature_outlier` at its default of `FALSE`.
+
 ## Container
 
 `quay.io/biocontainers/bioconductor-msstats:4.14.0--r44he5774e6_0`
