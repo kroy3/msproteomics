@@ -6,7 +6,7 @@ FragPipe label-free (IonQuant) results to a QPX Parquet dataset, `.h5mu` and pro
 
 QPXFRAGPIPE runs three steps. A failure at any step stops the task.
 
-1. `qpx_export.py --engine fragpipe --precheck` checks for MaxLFQ and Total intensity columns for every experiment (G3). Without them, `qpxc` can silently omit the protein data.
+1. `qpx_export.py --engine fragpipe --precheck` checks for a MaxLFQ or Total Intensity column for every experiment (G3). Without one, `qpxc` can silently omit the protein data.
 2. `qpxc convert fragpipe` writes the QPX Parquet dataset in `qpx_output/`.
 3. `qpx_export.py --engine fragpipe` validates the dataset and writes MuData (`precursors` and `proteins`) and AnnData (`proteins`). Missing values are NaN.
 

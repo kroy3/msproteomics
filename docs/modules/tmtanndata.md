@@ -9,7 +9,7 @@ Before writing output, the script validates the reports, sample annotations and 
 G19 requires exactly one `log2transformed` entry in `tmt-integrator-conf.yml`, with a value of `true` or `false`.
 The `None`, `MD` and `GN` reports follow that setting. SL+IRS sample abundances are always log2-like.
 
-Each MuData file represents one normalization and contains one modality per available level (gene, protein, peptide, single-site or multi-site).
+Each MuData file represents one normalization and contains one modality per available level (`gene`, `protein`, `peptide`, `single_site` or `multi_site`).
 The script also writes an AnnData file for each level and normalization. Observations use the annotation's `sample_name`.
 
 ## Inputs
@@ -23,12 +23,12 @@ The script also writes an AnnData file for each level and normalization. Observa
 
 ## Outputs
 
-| Channel                           | Type              | Description                                                          |
-| --------------------------------- | ----------------- | -------------------------------------------------------------------- |
-| h5mu                              | tuple(meta, path) | `${prefix}.tmt_<norm>.h5mu`: one MuData per normalization            |
-| h5ad                              | tuple(meta, path) | `${prefix}.tmt_<level>_<norm>.h5ad`: one per level and normalization |
-| summary                           | tuple(meta, path) | `${prefix}.tmt.summary.tsv`: sorted key/value summary                |
-| versions_anndata, versions_mudata | topic: versions   | anndata and mudata versions                                          |
+| Channel                           | Type              | Description                                                             |
+| --------------------------------- | ----------------- | ----------------------------------------------------------------------- |
+| h5mu                              | tuple(meta, path) | `${prefix}.tmt_<norm>.h5mu`: one MuData per normalization               |
+| h5ad                              | tuple(meta, path) | `${prefix}.tmt_<modality>_<norm>.h5ad`: one per level and normalization |
+| summary                           | tuple(meta, path) | `${prefix}.tmt.summary.tsv`: sorted key/value summary                   |
+| versions_anndata, versions_mudata | topic: versions   | anndata and mudata versions                                             |
 
 ## Parameters
 

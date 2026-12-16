@@ -33,10 +33,10 @@ Both store missing values as NaN in dense float32 matrices.
 
 ## Parameters
 
-| Parameter  | Default      | Description                                 |
-| ---------- | ------------ | ------------------------------------------- |
-| ext.args   | ''           | Additional arguments for `qpx_export.py`    |
-| ext.prefix | `${meta.id}` | Output prefix (`diann` in the DIA workflow) |
+| Parameter  | Default      | Description                                                                              |
+| ---------- | ------------ | ---------------------------------------------------------------------------------------- |
+| ext.args   | ''           | Additional arguments for `qpx_export.py`                                                 |
+| ext.prefix | `${meta.id}` | Prefix of the dataset it reads and of its outputs (`diann`, the prefix QPX_DIANN writes) |
 
 ## Container
 
