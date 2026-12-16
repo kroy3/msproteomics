@@ -446,14 +446,24 @@ nextflow run nf-core/msproteomics -r 1.0.0 \
 
 ## Configuration Hierarchy
 
-Every mode loads the same configuration; nothing is selected by `--mode`:
+Both `--mode diann` and `--mode fragpipe` use `nextflow.config` for pipeline defaults and profiles.
+The configuration includes the following files.
 
-1. `nextflow.config`: every parameter's default, the profiles, and the files it includes: `conf/base.config` (cpus, memory and time per process), `conf/iproteomes.config` (the `--proteome` entries; `conf/iproteomes_ignored.config` with `--iproteomes_ignore`) and `conf/modules.config` (each process's arguments and published files).
-2. Profiles given with `-profile`: a container engine (`docker`, `singularity`, ...) and the test profiles (`test`, `test_dia`, `test_dda_lfq`, `test_tmt`, `test_tmtq`, `test_full`).
-3. Files given with `-c`, which override the above: `conf/variants/diaphos.config` (phospho DIA search settings and larger DIA-NN resources) and `conf/instruments/*.config` (DIA-NN precursor and fragment m/z ranges for an instrument).
-4. Parameters given on the command line or with `-params-file`, which override every configuration file.
+| File                                                | Purpose                                                                                                                                                  |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `conf/base.config`                                  | Sets CPU, memory and time limits for processes.                                                                                                          |
+| `nfcore_custom.config` under `--custom_config_base` | Loads institutional profiles when a base is configured. With `NXF_OFFLINE` set, Nextflow skips remote HTTP(S) bases but can still use a local directory. |
+| `conf/iproteomes.config`                            | Defines entries for `--proteome`. With `--iproteomes_ignore`, the pipeline loads `conf/iproteomes_ignored.config` instead.                               |
+| `conf/modules.config`                               | Sets process arguments and controls which output files the pipeline publishes.                                                                           |
 
-In `--mode fragpipe`, the FragPipe workflow file (`--fragpipe_workflow`) holds the search and quantification settings; with `--tmt_mode labelcheck`, `--tmt_type` (`TMT6`, `TMT10`, `TMT11`, `TMT16`, `TMT18`, `TMT35` or `TMTPRO`) selects the bundled label check workflow by reagent mass (`assets/TMT-labelcheck-229.workflow` or `assets/TMT-labelcheck-304.workflow`).
+Use `-profile` to select a container engine, an institutional profile or a test dataset.
+For example, `-profile test_dia,docker` runs the DIA test dataset with Docker.
+Use `-c` to override settings with a configuration file. For example, `conf/variants/diaphos.config` adjusts the phospho DIA search and DIA-NN resources, and `conf/instruments/*.config` sets instrument-specific m/z ranges.
+Parameters in `-params-file` override configuration defaults. Explicit command-line parameters take precedence over both.
+
+In FragPipe mode, `--fragpipe_workflow` supplies the search and quantification settings.
+For `--tmt_mode labelcheck`, omit `--fragpipe_workflow` and choose the reagent with `--tmt_type`.
+The pipeline uses `assets/TMT-labelcheck-229.workflow` for `TMT6`, `TMT10` and `TMT11`, and `assets/TMT-labelcheck-304.workflow` for `TMT16`, `TMT18`, `TMT35` and `TMTPRO`.
 
 ## Input Files Are Never Written
 

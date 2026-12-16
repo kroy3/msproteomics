@@ -1,12 +1,16 @@
 # DECOMPRESS
 
-Decompress an archived LC-MS file: a `.gz`, `.tar`, `.tar.gz` or `.zip` of an mzML, Thermo `.raw` or Bruker `.d`.
+Unpack a compressed LC-MS input for the DIA-NN workflow.
 
 ## Description
 
-DECOMPRESS unpacks the samplesheet's compressed `spectra` files in the DIA workflow (`FILE_PREPARATION`): the output is named after the archive without its suffix (`X.mzML.gz` gives `X.mzML`, `X.raw.zip` gives `X.raw`, `X.d.tar.gz` gives `X.d`).
-A Bruker archive may hold the `.d` directory under another name or below other directories (as PRIDE archives keep the uploader's path); the one `.d` directory found is renamed to the expected name, and the task fails if there is none or more than one.
-Inputs are staged as hard links, then symlinks, then copies on the retries (symlink, then copy, on AWS Batch).
+DECOMPRESS removes the archive suffix to determine the expected output name. For example, `X.mzML.gz` yields `X.mzML` and `X.d.tar.gz` yields `X.d`.
+If the expected path exists after extraction, the module uses it directly.
+Otherwise, it searches the extracted files for a Bruker `.d` directory, including directories nested under the original upload path.
+It moves a single match to the expected path and fails if it finds zero or multiple matches.
+
+The first attempt stages inputs as hard links. Retries use symlinks and then copies.
+On AWS Batch the first attempt uses symlinks and retries use copies.
 
 ## Inputs
 
@@ -36,8 +40,8 @@ Inputs are staged as hard links, then symlinks, then copies on the retries (syml
 
 ## Usage
 
-Used in the `FILE_PREPARATION` subworkflow (`subworkflows/local/file_preparation/main.nf`) to decompress Bruker `.d` archives before downstream processing.
-Compressed files are branched and routed through DECOMPRESS, then mixed back with uncompressed files.
+`FILE_PREPARATION` (`subworkflows/local/file_preparation/main.nf`) sends compressed `spectra` inputs through DECOMPRESS.
+It combines the extracted files with uncompressed inputs before routing `.raw`, `.mzML`, `.d` and `.dia` files by format.
 
 ## References
 

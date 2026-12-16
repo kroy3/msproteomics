@@ -5,8 +5,9 @@ Protein quantification using the iq R package with MaxLFQ algorithm.
 ## Description
 
 IQ runs the `iq` R package to perform MaxLFQ protein quantification from DIA-NN report output.
-It removes contaminant proteins matching a user-defined regex pattern and performs label-free quantification using an R template script (`iq.r`).
-Used in the main DIA workflow for protein-level quantification after DIA-NN analysis.
+The R template `templates/iq.r` removes rows whose `Genes` field matches a nonempty contaminant pattern.
+It applies the precursor and protein-group thresholds to both run and library q-values.
+If no row passes these thresholds, IQ writes a header-only `maxlfq.tsv`.
 
 ## Inputs
 
@@ -19,17 +20,17 @@ Used in the main DIA workflow for protein-level quantification after DIA-NN anal
 
 ## Outputs
 
-| Channel                     | Type | Description                                                                   |
-| --------------------------- | ---- | ----------------------------------------------------------------------------- |
-| contaminants_removed_report | path | DIA-NN report with contaminant entries removed (`contaminants_removed_*.tsv`) |
-| maxlfq                      | path | MaxLFQ protein quantification matrix (`maxlfq.tsv`)                           |
-| versions                    | path | Software versions (`versions.yml`) for r-base and iq                          |
+| Channel                     | Type | Description                                                         |
+| --------------------------- | ---- | ------------------------------------------------------------------- |
+| contaminants_removed_report | path | `contaminants_removed_*.tsv` when a contaminant pattern is supplied |
+| maxlfq                      | path | MaxLFQ protein quantification matrix (`maxlfq.tsv`)                 |
+| versions                    | path | Software versions (`versions.yml`) for r-base and iq                |
 
 ## Parameters
 
-| Parameter | Default | Description                                         |
-| --------- | ------- | --------------------------------------------------- |
-| (none)    | -       | Logic is in the R template `iq.r`; no ext.args used |
+| Parameter | Default | Description                                  |
+| --------- | ------- | -------------------------------------------- |
+| (none)    | -       | The workflow supplies all settings as inputs |
 
 ## Container
 

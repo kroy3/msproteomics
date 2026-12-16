@@ -10,16 +10,24 @@ This module fits at the end of the DIA pipeline for downstream statistical analy
 
 ## Inputs
 
-| Channel           | Type | Description                                          |
-| ----------------- | ---- | ---------------------------------------------------- |
-| msstats_csv_input | path | MSstats-formatted CSV input file (`out_msstats.csv`) |
+| Channel                 | Type | Description                                           |
+| ----------------------- | ---- | ----------------------------------------------------- |
+| msstats_csv_input       | path | MSstats-formatted CSV from the DIA analysis           |
+| contrasts               | val  | Pairwise comparisons or an explicit list of contrasts |
+| ref_condition           | val  | Reference condition, or an empty string if unset      |
+| remove_one_feat_prot    | val  | Whether to remove proteins with one feature           |
+| remove_few_measurements | val  | Whether to remove features with few measurements      |
+| feature_subset_protein  | val  | Features used for protein quantification              |
+| quant_summary_method    | val  | Protein summarization method                          |
+| threshold               | val  | Adjusted p-value threshold                            |
 
 ## Outputs
 
 | Channel     | Type | Description                                                                           |
 | ----------- | ---- | ------------------------------------------------------------------------------------- |
+| pdf         | path | Optional MSstats plots (`*.pdf`)                                                      |
 | msstats_csv | path | MSstats result CSV files (`*.csv`)                                                    |
-| log         | path | Log file (`*.log`)                                                                    |
+| log         | path | Log file (`msstats.log`)                                                              |
 | versions    | path | Software versions file (`versions.yml`) with r-base and bioconductor-msstats versions |
 
 ## Parameters
@@ -37,12 +45,12 @@ This module fits at the end of the DIA pipeline for downstream statistical analy
 
 ## Container
 
-`biocontainers/bioconductor-msstats:4.14.0--r44he5774e6_0`
+`quay.io/biocontainers/bioconductor-msstats:4.14.0--r44he5774e6_0`
 
 ## Usage
 
-Used in the DIA workflow (`workflows/diann.nf`, `--mode diann`, unless `--skip_post_msstats`) as `MSSTATS`, for the statistical analysis of the DIA-NN label-free quantification.
-PDF plot outputs are noted as unstable.
+In `--mode diann`, `workflows/diann.nf` calls this module as `MSSTATS` unless `--skip_post_msstats` is set.
+The workflow supplies the CSV from `DIA_PROTEOMICS_ANALYSIS.out.msstats_in` and passes the seven pipeline parameters above as values.
 
 ## References
 
