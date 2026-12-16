@@ -207,7 +207,7 @@ The pipeline ships four built-in workflow files in `assets/`:
 | ----------------------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | `LFQ-MBR.workflow`            | DDA label-free quantification with match-between-runs          | MSFragger, MSBooster, Percolator, ProteinProphet, IonQuant                 |
 | `TMT-labelcheck-229.workflow` | TMT label check for TMT6/10/11 (mass 229 Da)                   | MSFragger, Percolator, ProteinProphet                                      |
-| `TMT-labelcheck-304.workflow` | TMT label check for TMTpro/16/18 (mass 304 Da)                 | MSFragger, Percolator, ProteinProphet                                      |
+| `TMT-labelcheck-304.workflow` | TMT label check for TMTpro/16/18/35 (mass 304 Da)              | MSFragger, Percolator, ProteinProphet                                      |
 | `TMT6.workflow`               | TMT6 quantification (`--tmt_mode quant`, `-profile test_tmtq`) | MSFragger, MSBooster, Percolator, ProteinProphet, IonQuant, TMT-Integrator |
 
 To create a custom `.workflow` file:
@@ -446,20 +446,24 @@ nextflow run nf-core/msproteomics -r 1.0.0 \
 
 ## Configuration Hierarchy
 
-The pipeline loads configuration files automatically based on the `--mode` parameter:
+Both `--mode diann` and `--mode fragpipe` use `nextflow.config` for pipeline defaults and profiles.
+The configuration includes the following files.
 
-**DIA workflows** (`--mode diann`):
+| File                                                | Purpose                                                                                                                                                  |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `conf/base.config`                                  | Sets CPU, memory and time limits for processes.                                                                                                          |
+| `nfcore_custom.config` under `--custom_config_base` | Loads institutional profiles when a base is configured. With `NXF_OFFLINE` set, Nextflow skips remote HTTP(S) bases but can still use a local directory. |
+| `conf/iproteomes.config`                            | Defines entries for `--proteome`. With `--iproteomes_ignore`, the pipeline loads `conf/iproteomes_ignored.config` instead.                               |
+| `conf/modules.config`                               | Sets process arguments and controls which output files the pipeline publishes.                                                                           |
 
-1. `nextflow.config` -- root config, always loaded
-2. `conf/base_configs/diann.config` -- DIA-NN computed params and helper functions
-3. `conf/variants/*.config` -- variant-specific overrides (e.g., diaphos) applied via `-c`
-4. `conf/instruments/*.config` -- instrument-specific overrides applied via `-c`
+Use `-profile` to select a container engine, an institutional profile or a test dataset.
+For example, `-profile test_dia,docker` runs the DIA test dataset with Docker.
+Use `-c` to override settings with a configuration file. For example, `conf/variants/diaphos.config` sets the phospho DIA search and larger cpus, memory and time for the `process_low`, `process_medium` and `process_high` labels (the DIA-NN steps keep the resources `conf/base.config` sets for them by name), and `conf/instruments/*.config` sets instrument-specific m/z ranges and mass accuracies.
+Parameters in `-params-file` override configuration defaults. Explicit command-line parameters take precedence over both.
 
-**FragPipe workflows** (`--mode fragpipe`):
-
-1. `nextflow.config` -- root config, always loaded (all params defined here)
-2. `--tmt_type` selects the TMT plex (TMT6, TMT10, TMT11, TMT16, TMT18, TMTPRO); the correct labelcheck workflow file is auto-selected
-3. `conf/instruments/*.config` -- instrument-specific overrides applied via `-c`
+In FragPipe mode, `--fragpipe_workflow` supplies the search and quantification settings.
+For `--tmt_mode labelcheck`, omit `--fragpipe_workflow` and choose the reagent with `--tmt_type`.
+The pipeline uses `assets/TMT-labelcheck-229.workflow` for `TMT6`, `TMT10` and `TMT11`, and `assets/TMT-labelcheck-304.workflow` for `TMT16`, `TMT18`, `TMT35` and `TMTPRO`.
 
 ## Input Files Are Never Written
 

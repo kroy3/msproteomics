@@ -1,33 +1,38 @@
 # DECOMPRESS
 
-Extract compressed archive files into Bruker `.d` directories.
+Unpack a compressed LC-MS input for the DIA-NN workflow.
 
 ## Description
 
-DECOMPRESS extracts compressed archive files (tar.gz, gz, tar, zip) into `.d` directories (Bruker timsTOF format).
-It includes tar verification after extraction and uses a retry strategy with escalating stageInMode (symlink to copy on AWS Batch, link to symlink to copy locally).
-Used within the FILE_PREPARATION subworkflow for handling compressed Bruker raw files.
+DECOMPRESS removes the archive suffix to determine the expected output name. For example, `X.mzML.gz` yields `X.mzML` and `X.d.tar.gz` yields `X.d`.
+If the expected path exists after extraction, the module uses it directly.
+Otherwise, it searches the extracted files for a Bruker `.d` directory, including directories nested under the original upload path.
+It moves a single match to the expected path and fails if it finds zero or multiple matches.
+
+The first attempt stages inputs as hard links. Retries use symlinks and then copies.
+On AWS Batch the first attempt uses symlinks and retries use copies.
 
 ## Inputs
 
 | Channel         | Type     | Description                                                |
 | --------------- | -------- | ---------------------------------------------------------- |
-| meta            | val(map) | Sample metadata map (uses `meta.mzml_id`)                  |
+| meta            | val(map) | Sample metadata map (`meta.id` names the log)              |
 | compressed_file | path     | Compressed archive file (`.tar.gz`, `.gz`, `.tar`, `.zip`) |
 
 ## Outputs
 
-| Channel            | Type              | Description                                               |
-| ------------------ | ----------------- | --------------------------------------------------------- |
-| decompressed_files | tuple(meta, path) | Decompressed `.d` directory                               |
-| versions           | path              | Software versions (`versions.yml`) for gunzip, tar, unzip |
-| log                | path              | Decompression log file                                    |
+| Channel                                       | Type                          | Description                                      |
+| --------------------------------------------- | ----------------------------- | ------------------------------------------------ |
+| decompressed_files                            | tuple(meta, path)             | The decompressed file or Bruker `.d` directory   |
+| log                                           | path                          | Decompression log (`<prefix>_decompression.log`) |
+| versions_gunzip, versions_tar, versions_unzip | tuple(process, tool, version) | Tool versions (topic: `versions`)                |
 
 ## Parameters
 
-| Parameter  | Default      | Description                      |
-| ---------- | ------------ | -------------------------------- |
-| ext.prefix | meta.mzml_id | Override for the log file prefix |
+| Parameter  | Default | Description                      |
+| ---------- | ------- | -------------------------------- |
+| ext.args   | ''      | Arguments passed to the tool     |
+| ext.prefix | meta.id | Override for the log file prefix |
 
 ## Container
 
@@ -35,8 +40,8 @@ Used within the FILE_PREPARATION subworkflow for handling compressed Bruker raw 
 
 ## Usage
 
-Used in the `FILE_PREPARATION` subworkflow (`subworkflows/local/file_preparation/main.nf`) to decompress Bruker `.d` archives before downstream processing.
-Compressed files are branched and routed through DECOMPRESS, then mixed back with uncompressed files.
+`FILE_PREPARATION` (`subworkflows/local/file_preparation/main.nf`) sends compressed `spectra` inputs through DECOMPRESS.
+It combines the extracted files with uncompressed inputs before routing `.raw`, `.mzML`, `.d` and `.dia` files by format.
 
 ## References
 
