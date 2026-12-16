@@ -4,11 +4,13 @@ FragPipe label-free (IonQuant) results to a QPX Parquet dataset, `.h5mu` and pro
 
 ## Description
 
-QPXFRAGPIPE runs three steps and fails the task on any error:
+QPXFRAGPIPE runs three steps. A failure at any step stops the task.
 
-1. `qpx_export.py --engine fragpipe --precheck`: guard G3, the MaxLFQ and Total intensity columns for every experiment. `qpxc` exits 0 but silently drops the protein view without them.
-2. `qpxc convert fragpipe`: the QPX Parquet dataset in `qpx_output/`.
-3. `qpx_export.py --engine fragpipe`: guards G1-G11, NaN for missing values, then the MuData (`precursors`, `proteins`) and the `proteins` AnnData.
+1. `qpx_export.py --engine fragpipe --precheck` checks for MaxLFQ and Total intensity columns for every experiment (G3). Without them, `qpxc` can silently omit the protein data.
+2. `qpxc convert fragpipe` writes the QPX Parquet dataset in `qpx_output/`.
+3. `qpx_export.py --engine fragpipe` validates the dataset and writes MuData (`precursors` and `proteins`) and AnnData (`proteins`). Missing values are NaN.
+
+The summary records checks G1–G11 and G16. G16 fails the export if more than one source row represents the same run and feature.
 
 Runs map to IonQuant experiments through FragPipe's `experiment_annotation.tsv`, which both `--fragpipe_mode pipeline` (IONQUANT) and `headless` (FragPipe's `results/`) write.
 
@@ -45,7 +47,9 @@ Runs map to IonQuant experiments through FragPipe's `experiment_annotation.tsv`,
 
 ## Usage
 
-Used in the FragPipe workflow (`workflows/fragpipe.nf`) when the `.workflow` runs IonQuant and not TMT-Integrator, unless `--skip_qpx_export` or `--tmt_mode labelcheck` (`qpxFragpipeExport`). The export needs `ionquant.maxlfq` on and at least 3 experiment+bioreplicate combinations, which is checked before the search. Outputs are published in `qpx/` (see [Output](../output.md#qpx-export)).
+In `workflows/fragpipe.nf`, the pipeline selects QPXFRAGPIPE when IonQuant runs without TMT-Integrator.
+Before the search, it checks that `ionquant.maxlfq` is enabled and the samplesheet has at least three distinct combinations of experiment and biological replicate.
+The pipeline skips this export for `--skip_qpx_export` or `--tmt_mode labelcheck`. See [qpx output files](../output.md#qpx-export) for the contents of `qpx/`.
 
 ## References
 

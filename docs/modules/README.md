@@ -11,7 +11,7 @@ Each page is named after the module directory under `modules/local` (the process
 | [tdf2mzml](tdf2mzml.md)                 | Convert Bruker `.d` (TDF) files to mzML format                          |
 | [diatracer](diatracer.md)               | diaTracer: Bruker diaPASEF `.d` files to mzML for DIA analysis          |
 | [diaumpire](diaumpire.md)               | Generate pseudo-spectra from DIA mass spectrometry data                 |
-| [decompress](decompress.md)             | Decompress .gz/.tar/.tar.gz/.zip inputs to .mzML, .raw or Bruker `.d`   |
+| [decompress](decompress.md)             | Unpack compressed `.mzML`, `.raw`, `.dia` or Bruker `.d` inputs         |
 | [mzmlindexing](mzmlindexing.md)         | Index mzML files using OpenMS FileConverter for efficient random access |
 | [openmspeakpicker](openmspeakpicker.md) | Centroid peak picking using OpenMS PeakPickerHiRes                      |
 

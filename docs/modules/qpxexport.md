@@ -4,10 +4,13 @@
 
 ## Description
 
-QPXEXPORT runs `bin/qpx_export.py --engine diann` on the QPX Parquet dataset that bigbio's `QPX_DIANN` module (`qpxc convert diann`) wrote.
-It first checks the dataset against the inputs (guards G1, G2, G4-G10, G16, G17: the modalities, the observations against the SDRF runs, the protein values against `pg_matrix.tsv`) and fails the task if one does not hold.
-It then writes a MuData with the `precursors` and `proteins` modalities and the `proteins` AnnData, with missing values as NaN in a dense float32 matrix (qpx's own MuData view stores them as sparse zeros).
-Precursors are filtered at the matrix FDR that the DIA-NN log states.
+QPXEXPORT runs `bin/qpx_export.py --engine diann` on the QPX Parquet dataset from `QPX_DIANN`.
+The script checks the modalities, matches observations to SDRF runs and verifies protein values against `pg_matrix.tsv`.
+It reads the matrix false discovery rate (FDR) from the DIA-NN log and uses it to filter precursors. If the log gives no matrix FDR, the task fails with G20.
+The summary records checks G1, G2, G4–G10, G16, G17 and G20.
+
+The MuData file contains the `precursors` and `proteins` modalities. The AnnData file contains only `proteins`.
+Both store missing values as NaN in dense float32 matrices.
 
 ## Inputs
 

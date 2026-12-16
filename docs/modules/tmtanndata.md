@@ -4,10 +4,13 @@ TMT-Integrator abundance reports to `.h5mu` and `.h5ad`.
 
 ## Description
 
-TMTANNDATA runs `bin/tmt_to_anndata.py` on every `abundance_<level>_<norm>.tsv` that TMT-Integrator wrote.
-Guards G4, G8, G9 and G12-G15 fail the task before anything is written.
-It writes one MuData per normalization, with one modality per level (gene, protein, peptide, single-site, multi-site), and one AnnData per level and normalization.
-Observations are the TMT samples (annotation `sample_name`). Whether a report is on the log2 scale follows the `log2transformed` setting of the `tmt-integrator-conf.yml` that TMT-Integrator ran with, except for SL+IRS reports, which are log2-like whatever the setting.
+TMTANNDATA runs `bin/tmt_to_anndata.py` on the `abundance_<level>_<norm>.tsv` files in the main TMT-Integrator report directory.
+Before writing output, the script validates the reports, sample annotations and configuration (G4, G8, G9, G12–G15 and G19).
+G19 requires exactly one `log2transformed` entry in `tmt-integrator-conf.yml`, with a value of `true` or `false`.
+The `None`, `MD` and `GN` reports follow that setting. SL+IRS sample abundances are always log2-like.
+
+Each MuData file represents one normalization and contains one modality per available level (gene, protein, peptide, single-site or multi-site).
+The script also writes an AnnData file for each level and normalization. Observations use the annotation's `sample_name`.
 
 ## Inputs
 
@@ -40,7 +43,9 @@ Observations are the TMT samples (annotation `sample_name`). Whether a report is
 
 ## Usage
 
-Used in the FragPipe workflow (`workflows/fragpipe.nf`) when the `.workflow` runs TMT-Integrator, unless `--skip_qpx_export` or `--tmt_mode labelcheck` (`qpxFragpipeExport`). Only the main `tmt-report/` is exported, not FPOP's second (`tmt-report-unmod/`). Outputs are published in `qpx/` (see [Output](../output.md#qpx-export)).
+In `workflows/fragpipe.nf`, TMT-Integrator takes precedence over IonQuant when both run.
+The pipeline exports the main `tmt-report/` directory and excludes FPOP's additional `tmt-report-unmod/`.
+It skips this export for `--skip_qpx_export` or `--tmt_mode labelcheck`. See [qpx output files](../output.md#qpx-export) for the contents of `qpx/`.
 
 ## References
 

@@ -1,13 +1,14 @@
 # PHILOSOPHERWORKSPACECLEAN
 
-FragPipe's "Phi wrk clean": remove the Philosopher `.meta` workspace of a group work directory.
+Remove the Philosopher workspace from a copy of a group's results.
 
 ## Description
 
-FragPipe runs `philosopher workspace --clean --nocheck` in every Philosopher work directory after the last Philosopher-dependent command (`FragpipeRun.java:2557-2583`, `CmdPhilosopherWorkspaceClean.java:43-48`), so no later tool (O-Pair, MBG, IonQuant, TMT-Integrator, ...) sees `.meta`.
-This module copies the group directory to `${prefix}/` and runs the clean there.
-Philosopher removes `.meta` only when it holds `meta.bin`; a workspace still present afterwards fails the task.
-Groups whose quantification is followed by PHILOSOPHERREPORT are not cleaned here (`meta.report_after_quant`): the report cleans them.
+After the last command that needs Philosopher, the module copies the group directory to `${prefix}/` and runs `philosopher workspace --clean --nocheck` there.
+The task fails if the copy still contains `.meta` after cleanup. The upstream directory stays intact.
+
+Groups with `meta.report_after_quant` set still need their workspace for reporting.
+PHILOSOPHERREPORT cleans those groups after the report runs.
 
 ## Inputs
 
@@ -38,7 +39,8 @@ The licensed FragPipe image given with `--fragpipe_container`.
 
 ## Usage
 
-Used in the `FRAGPIPE_PHILOSOPHER_QUANT` subworkflow (`subworkflows/local/fragpipe_philosopher_quant/main.nf`), step 4. Its output goes to FRAGPIPE_MATCHED_FRAGMENTS and the later tools; it is not published (its tables are PHILOSOPHERFILTER's, published in `philosopher/`).
+`FRAGPIPE_PHILOSOPHER_QUANT` (`subworkflows/local/fragpipe_philosopher_quant/main.nf`) passes the cleaned directory to downstream tools.
+The pipeline publishes the PHILOSOPHERFILTER tables in `philosopher/` and keeps the cleaned copy in the work directory.
 
 ## References
 
