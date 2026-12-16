@@ -207,7 +207,7 @@ The pipeline ships four built-in workflow files in `assets/`:
 | ----------------------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | `LFQ-MBR.workflow`            | DDA label-free quantification with match-between-runs          | MSFragger, MSBooster, Percolator, ProteinProphet, IonQuant                 |
 | `TMT-labelcheck-229.workflow` | TMT label check for TMT6/10/11 (mass 229 Da)                   | MSFragger, Percolator, ProteinProphet                                      |
-| `TMT-labelcheck-304.workflow` | TMT label check for TMTpro/16/18 (mass 304 Da)                 | MSFragger, Percolator, ProteinProphet                                      |
+| `TMT-labelcheck-304.workflow` | TMT label check for TMTpro/16/18/35 (mass 304 Da)              | MSFragger, Percolator, ProteinProphet                                      |
 | `TMT6.workflow`               | TMT6 quantification (`--tmt_mode quant`, `-profile test_tmtq`) | MSFragger, MSBooster, Percolator, ProteinProphet, IonQuant, TMT-Integrator |
 
 To create a custom `.workflow` file:
@@ -458,7 +458,7 @@ The configuration includes the following files.
 
 Use `-profile` to select a container engine, an institutional profile or a test dataset.
 For example, `-profile test_dia,docker` runs the DIA test dataset with Docker.
-Use `-c` to override settings with a configuration file. For example, `conf/variants/diaphos.config` adjusts the phospho DIA search and DIA-NN resources, and `conf/instruments/*.config` sets instrument-specific m/z ranges.
+Use `-c` to override settings with a configuration file. For example, `conf/variants/diaphos.config` sets the phospho DIA search and larger cpus, memory and time for the `process_low`, `process_medium` and `process_high` labels (the DIA-NN steps keep the resources `conf/base.config` sets for them by name), and `conf/instruments/*.config` sets instrument-specific m/z ranges and mass accuracies.
 Parameters in `-params-file` override configuration defaults. Explicit command-line parameters take precedence over both.
 
 In FragPipe mode, `--fragpipe_workflow` supplies the search and quantification settings.
