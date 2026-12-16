@@ -564,10 +564,9 @@ def groupResultsDir(files) {
  * another had two conditions, so two lines in the design's sample table, and QUANTMSUTILS_DIANN2MZTAB failed with
  * a pandas MergeError (quantms-utils diann2mztab.py joins that table on Run with validate="many_to_one").
  *
- * meta.id is the sample, or <sample>_f<fraction> with a fraction. With per_sample_design, rows of one sample that would
- * share that id (several injections of a sample) get the file stem appended (<sample>_<stem>): DIA-NN names each
- * per-file output after meta.id (--out <id>_<database>.tsv), so the runs' logs were published under one name and
- * overwrote each other, and the PMULTIQC stub stopped on two <sample>_ms_info.parquet inputs.
+ * Both workflows use the spectra file stem as the per-run ID. The experimental design
+ * groups runs by meta.sample. FragPipe combines channels from the same file before
+ * checking that the run IDs are unique.
  *
  * @param input Samplesheet path (params.input)
  * @param schema Path to assets/schema_input.json
@@ -592,11 +591,10 @@ def parseSamplesheet(input, schema, speclib_or_diann, per_sample_design = false)
             given_condition[sample] = sample_cells.find { cells -> cells.condition != null }?.condition
         }
     }
-    def shared_ids = per_sample_design ? rows.collect { cells, _spectra -> samplesheetRowId(cells) }.countBy { id -> id }.findAll { _id, n -> n > 1 }.keySet() : [] as Set
     def parsed = rows.collect { cells, spectra ->
         def condition = cells.condition != null ? cells.condition : given_condition[cells.sample]
         def meta = [
-            id:           samplesheetRowId(cells) in shared_ids ? "${samplesheetRowId(cells)}_${spectraStem(spectra)}".toString() : samplesheetRowId(cells),
+            id:           spectraStem(spectra),
             sample:       cells.sample,
             condition:    condition != null ? condition : cells.sample,
             label:        cells.label,
@@ -608,23 +606,22 @@ def parseSamplesheet(input, schema, speclib_or_diann, per_sample_design = false)
         ]
         [meta, spectra]
     }
-    if (per_sample_design) {
-        def repeated = parsed.collect { meta, _spectra -> meta.id }.countBy { id -> id }.findAll { _id, n -> n > 1 }.keySet()
-        if (repeated) {
-            error("Samplesheet rows share a run id (${repeated.join(', ')}): give the LC-MS files of one sample different names")
-        }
-    }
-    return parsed
+    return per_sample_design ? checkRunIds(parsed) : parsed
 }
 
 /**
- * meta.id of a samplesheet row before parseSamplesheet tells injections apart: the sample, or <sample>_f<fraction>.
- *
- * @param cells Samplesheet row cells
- * @return Run id
+ * One file per run ID after any TMT channels have been combined. Two input directories
+ * or extensions can otherwise produce the same output paths.
  */
-def samplesheetRowId(cells) {
-    return cells.fraction ? "${cells.sample}_f${cells.fraction}".toString() : cells.sample
+def checkRunIds(files) {
+    def seen = [:]
+    files.each { meta, spectra ->
+        if (seen.containsKey(meta.id)) {
+            error("Run ID '${meta.id}' is shared by '${seen[meta.id]}' and '${spectra}'. Give each spectra file a unique filename stem.")
+        }
+        seen[meta.id] = spectra
+    }
+    return files
 }
 
 /**
@@ -655,13 +652,9 @@ def uniqueSpectraFiles(rows) {
         if (file_metas.size() != 1) {
             error("Samplesheet rows for ${path} disagree on experiment/bioreplicate/fraction/data_type: ${file_metas}")
         }
-        [[id: file_rows[0][1].baseName] + file_metas[0], file_rows[0][1]]
+        [[id: spectraStem(file_rows[0][1])] + file_metas[0], file_rows[0][1]]
     }
-    def duplicate_ids = files.groupBy { item -> item[0].id }.findAll { _id, items -> items.size() > 1 }.keySet()
-    if (duplicate_ids) {
-        error("Different spectra files share a basename (FragPipe output names would collide): ${duplicate_ids}")
-    }
-    return files
+    return checkRunIds(files)
 }
 
 /**

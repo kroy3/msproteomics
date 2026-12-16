@@ -19,7 +19,7 @@
                     "schema": "assets/schema_input.json",
                     "mimetype": "text/csv",
                     "pattern": "^\\S+\\.csv$",
-                    "description": "Path to comma-separated samplesheet CSV with columns: sample, spectra (optional: condition, label, fraction, experiment, bioreplicate).",
+                    "description": "Path to a CSV samplesheet with sample and spectra. Optional columns include condition, label, fraction, experiment, bioreplicate, technical_replicate and data_type.",
                     "help_text": "Provide a simple CSV samplesheet with per-sample data. Experiment-level parameters (enzyme, modifications, mass tolerances) are set in nextflow.config. See [usage docs](https://nf-co.re/msproteomics/usage#input) for format details.",
                     "fa_icon": "fas fa-file-csv"
                 },
