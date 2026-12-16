@@ -19,18 +19,37 @@ The pipeline accepts a CSV samplesheet describing your samples and their raw dat
 --input samplesheet.csv
 ```
 
-The samplesheet must contain the following columns:
+Only `sample` and `spectra` are required.
 
-| Column         | Description                                                                                                 | Required |
-| -------------- | ----------------------------------------------------------------------------------------------------------- | -------- |
-| `sample`       | Sample identifier; for TMT rows, the channel's sample name (`NA` excludes the channel)                      | Yes      |
-| `spectra`      | Path or URI to a .raw, .mzML or .dia file or a Bruker .d directory, optionally .gz/.tar/.tar.gz/.zip        | Yes      |
-| `condition`    | Experimental condition; fills the TMT annotation and MSstats condition fields (defaults to the sample name) | No       |
-| `label`        | Isobaric label channel (e.g., TMT126, TMT127N); leave empty for LFQ/DIA                                     | No       |
-| `fraction`     | Fraction number for fractionated experiments; leave empty for single-shot                                   | No       |
-| `experiment`   | FragPipe experiment name (the "Experiment" column of the FragPipe manifest)                                 | No       |
-| `bioreplicate` | FragPipe bioreplicate, an integer (the "Bioreplicate" column of the FragPipe manifest)                      | No       |
-| `data_type`    | FragPipe data type: `DDA`, `DDA+`, `DIA`, `DIA-Quant`, `DIA-Lib` or `GPF-DIA` (the manifest's 4th column)   | No       |
+| Column                | Description                                                                                                 | Required |
+| --------------------- | ----------------------------------------------------------------------------------------------------------- | -------- |
+| `sample`              | Sample identifier; for TMT rows, the channel's sample name (`NA` excludes the channel)                      | Yes      |
+| `spectra`             | Path or URI to a .raw, .mzML or .dia file or a Bruker .d directory, optionally .gz/.tar/.tar.gz/.zip        | Yes      |
+| `condition`           | Experimental condition; fills the TMT annotation and MSstats condition fields (defaults to the sample name) | No       |
+| `label`               | Isobaric label channel (e.g., TMT126, TMT127N); leave empty for LFQ/DIA                                     | No       |
+| `fraction`            | Fraction number for fractionated experiments; leave empty for single-shot                                   | No       |
+| `experiment`          | FragPipe experiment name (the "Experiment" column of the FragPipe manifest)                                 | No       |
+| `bioreplicate`        | FragPipe bioreplicate, an integer (the "Bioreplicate" column of the FragPipe manifest)                      | No       |
+| `technical_replicate` | Positive integer for this measurement in the samplesheet SDRF. Missing or blank values default to `1`.      | No       |
+| `data_type`           | FragPipe data type: `DDA`, `DDA+`, `DIA`, `DIA-Quant`, `DIA-Lib` or `GPF-DIA` (the manifest's 4th column)   | No       |
+
+DIA-NN and FragPipe use the spectra filename stem as the run ID (`meta.id`) for every input file, including single injections and fractions.
+The pipeline removes the archive suffix, if present, and the data format extension. For example, `run.01.mzML.gz` gives `run.01`.
+Each file needs a unique stem across the samplesheet, even when files are in different directories or have different extensions.
+FragPipe combines the TMT channel rows for a single file into one run.
+
+For example, if you injected sample `A` twice, you can record both technical replicates explicitly.
+
+```csv
+sample,spectra,condition,bioreplicate,technical_replicate
+A,/data/raw/a1.mzML,control,7,1
+A,/data/raw/a2.mzML,control,7,2
+```
+
+The runs are `a1` and `a2`. Both keep sample `A` and biological replicate `7`.
+The samplesheet SDRF records `1` and `2` in `comment[technical replicate]`.
+If you leave both cells blank or omit the column, both values are `1`. The pipeline never infers replicate numbers from filenames or row order.
+This column does not affect run IDs, fraction numbers, FragPipe groups or the MSstats experimental design.
 
 Compressed spectra and `.dia` files are for `--mode diann` only.
 In `--mode diann`, `condition` and `bioreplicate` are one value per sample: a value given on any of a sample's rows applies to all of them, and two different values stop the run before any file is converted.
@@ -75,11 +94,11 @@ With every group blank, IonQuant runs without `--multidir`, and FragPipe refuses
 Example samplesheet (DIA or DDA LFQ, one group per biological replicate):
 
 ```csv
-sample,spectra,condition,label,fraction,experiment,bioreplicate
-Sample_A1,/data/raw/A1.raw,control,,,control,1
-Sample_A2,/data/raw/A2.raw,control,,,control,2
-Sample_B1,/data/raw/B1.raw,treated,,,treated,3
-Sample_B2,/data/raw/B2.raw,treated,,,treated,4
+sample,spectra,condition,label,fraction,experiment,bioreplicate,technical_replicate
+Sample_A1,/data/raw/A1.raw,control,,,control,1,1
+Sample_A2,/data/raw/A2.raw,control,,,control,2,1
+Sample_B1,/data/raw/B1.raw,treated,,,treated,3,1
+Sample_B2,/data/raw/B2.raw,treated,,,treated,4,1
 ```
 
 For TMT, one plex is one FragPipe group, so give every file of a plex the same `experiment` (and the same `bioreplicate`, or leave it blank).
@@ -94,14 +113,14 @@ No annotation is built when TMT-Integrator is disabled in the workflow file.
 Example samplesheet (TMT-6, one plex split over two fractions):
 
 ```csv
-sample,spectra,condition,label,fraction,experiment,bioreplicate
-Bridge,/data/raw/pool1_f1.raw,reference,TMT126,1,Pool1,
-Ctrl_1,/data/raw/pool1_f1.raw,control,TMT127N,1,Pool1,
-Ctrl_2,/data/raw/pool1_f1.raw,control,TMT128C,1,Pool1,
-Trt_1,/data/raw/pool1_f1.raw,treated,TMT129N,1,Pool1,
-Trt_2,/data/raw/pool1_f1.raw,treated,TMT130C,1,Pool1,
-NA,/data/raw/pool1_f1.raw,NA,TMT131N,1,Pool1,
-Bridge,/data/raw/pool1_f2.raw,reference,TMT126,2,Pool1,
+sample,spectra,condition,label,fraction,experiment,bioreplicate,technical_replicate
+Bridge,/data/raw/pool1_f1.raw,reference,TMT126,1,Pool1,,1
+Ctrl_1,/data/raw/pool1_f1.raw,control,TMT127N,1,Pool1,,1
+Ctrl_2,/data/raw/pool1_f1.raw,control,TMT128C,1,Pool1,,1
+Trt_1,/data/raw/pool1_f1.raw,treated,TMT129N,1,Pool1,,1
+Trt_2,/data/raw/pool1_f1.raw,treated,TMT130C,1,Pool1,,1
+NA,/data/raw/pool1_f1.raw,NA,TMT131N,1,Pool1,,1
+Bridge,/data/raw/pool1_f2.raw,reference,TMT126,2,Pool1,,1
 ```
 
 The remaining rows repeat the channels for `pool1_f2.raw` (see `assets/samplesheet_tmt.csv`).

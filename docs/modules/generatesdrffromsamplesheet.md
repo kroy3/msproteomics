@@ -10,10 +10,10 @@ Used at the entry point of the main workflow when the user provides a sampleshee
 
 ## Inputs
 
-| Channel     | Type        | Description                                                                                              |
-| ----------- | ----------- | -------------------------------------------------------------------------------------------------------- |
-| samplesheet | path        | Input samplesheet CSV with columns: sample, spectra, condition (and optional label, fraction, replicate) |
-| params_json | val(string) | Pipeline parameters as JSON string containing experiment-level parameters                                |
+| Channel     | Type        | Description                                                                                                          |
+| ----------- | ----------- | -------------------------------------------------------------------------------------------------------------------- |
+| samplesheet | path        | CSV with `sample`, `spectra` and optional `condition`, `label`, `fraction`, `bioreplicate` and `technical_replicate` |
+| params_json | val(string) | Pipeline parameters as JSON string containing experiment-level parameters                                            |
 
 ## Outputs
 

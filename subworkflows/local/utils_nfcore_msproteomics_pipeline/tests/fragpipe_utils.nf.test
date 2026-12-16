@@ -448,6 +448,189 @@ nextflow_function {
         }
     }
 
+    // --mode diann: DIA-NN names each run's outputs after meta.id, so two injections of one sample need two ids
+    test("parseSamplesheet - DIA-NN uses the file stem for all runs and preserves sample identity") {
+        function "parseSamplesheet"
+        when {
+            function {
+                """
+                def fixtures = "${baseDir}/tests/fixtures"
+                def ss = new File("${outputDir}/dia_condition_one_row.csv")
+                ss.parentFile.mkdirs()
+                ss.text = new File("\${fixtures}/samplesheets/dia_condition_one_row.csv").text.replace('\${FIXTURES}', fixtures)
+                input[0] = ss.toString()
+                input[1] = "${baseDir}/assets/schema_input.json"
+                input[2] = true
+                input[3] = true
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result.collect { row -> row[0].id } == ['ctrl_1', 'ctrl_2', 'trt_1', 'trt_2', 'plex1'] },
+                { assert function.result.collect { row -> row[0].sample } == ['ctrl_1', 'ctrl_1', 'trt_1', 'trt_1', 'solo'] }
+            )
+        }
+    }
+
+    test("parseSamplesheet - DIA-NN IDs ignore fraction and technical replicate numbers") {
+        function "parseSamplesheet"
+        when {
+            function {
+                """
+                def fixtures = "${baseDir}/tests/fixtures/spectra"
+                def ss = new File("${outputDir}/injections.csv")
+                ss.parentFile.mkdirs()
+                ss.text = "sample,spectra,fraction,bioreplicate,technical_replicate\\n" +
+                    "A,\${fixtures}/ctrl_1.mzML,1,7,2\\n" +
+                    "A,\${fixtures}/ctrl_2.mzML,1,7,\\n" +
+                    "A,\${fixtures}/dia.mzML.gz,2,7,2\\n"
+                input[0] = ss.toString()
+                input[1] = "${baseDir}/assets/schema_input.json"
+                input[2] = true
+                input[3] = true
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result.collect { row -> row[0].id } == ['ctrl_1', 'ctrl_2', 'dia'] },
+                { assert function.result.collect { row -> row[0].fraction } == [1, 1, 2] },
+                { assert function.result.every { row -> row[0].sample == 'A' && row[0].bioreplicate == 7 } }
+            )
+        }
+    }
+
+    test("parseSamplesheet - DIA-NN rejects matching stems across samples and directories") {
+        function "parseSamplesheet"
+        when {
+            function {
+                """
+                def ss = new File("${outputDir}/collision.csv")
+                ss.parentFile.mkdirs()
+                def first = new File("${outputDir}/one/run.raw")
+                def second = new File("${outputDir}/two/run.mzML.gz")
+                first.parentFile.mkdirs()
+                second.parentFile.mkdirs()
+                first.text = 'fixture'
+                second.text = 'fixture'
+                ss.text = "sample,spectra\\nA,\${first}\\nB,\${second}\\n"
+                input[0] = ss.toString()
+                input[1] = "${baseDir}/assets/schema_input.json"
+                input[2] = true
+                input[3] = true
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.failed },
+                { assert (function.stdout + function.stderr).any { line -> line.contains("Run ID 'run'") && line.contains('one/run.raw') && line.contains('two/run.mzML.gz') } }
+            )
+        }
+    }
+
+    test("parseSamplesheet - rejects a zero technical replicate") {
+        function "parseSamplesheet"
+        when {
+            function {
+                """
+                def ss = new File("${outputDir}/invalid.csv")
+                ss.parentFile.mkdirs()
+                ss.text = "sample,spectra,technical_replicate\\nA,${baseDir}/tests/fixtures/spectra/ctrl_1.mzML,0\\n"
+                input[0] = ss.toString()
+                input[1] = "${baseDir}/assets/schema_input.json"
+                input[2] = true
+                input[3] = true
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.failed },
+                { assert (function.stdout + function.stderr).any { line -> line.contains('technical_replicate') } }
+            )
+        }
+    }
+
+    test("parseSamplesheet - FragPipe assigns the same file stem to every channel of a plex") {
+        function "parseSamplesheet"
+        when {
+            function {
+                """
+                def fixtures = "${baseDir}/tests/fixtures"
+                def ss = new File("${outputDir}/tmt6_two_plex.csv")
+                ss.parentFile.mkdirs()
+                ss.text = new File("\${fixtures}/samplesheets/tmt6_two_plex.csv").text.replace('\${FIXTURES}', fixtures)
+                input[0] = ss.toString()
+                input[1] = "${baseDir}/assets/schema_input.json"
+                input[2] = false
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result.collect { row -> row[0].id } == ['plex1'] * 6 + ['plex2'] * 6 },
+                { assert function.result[0][0].sample == 'plex1_126' }
+            )
+        }
+    }
+
+    test("uniqueSpectraFiles - TMT channels of one file give a single run") {
+        function "uniqueSpectraFiles"
+        when {
+            function {
+                """
+                def f = file('/data/plex.01.raw')
+                input[0] = [[[label: 'TMT126', group: 'plex'], f], [[label: 'TMT127N', group: 'plex'], f]]
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result.collect { row -> row[0].id } == ['plex.01'] }
+            )
+        }
+    }
+
+    test("uniqueSpectraFiles - FragPipe rejects distinct files with a shared run ID") {
+        function "uniqueSpectraFiles"
+        when {
+            function {
+                """
+                input[0] = [[[group: 'A'], file('/a/run.raw')], [[group: 'B'], file('/b/run.d')]]
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.failed },
+                { assert (function.stdout + function.stderr).any { line -> line.contains("Run ID 'run'") && line.contains('/a/run.raw') && line.contains('/b/run.d') } }
+            )
+        }
+    }
+
+    test("spectraStem - archive suffix and format extension removed") {
+        function "spectraStem"
+        when {
+            function {
+                """
+                input[0] = file('/data/run.01.d.tar.gz')
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result == 'run.01' }
+            )
+        }
+    }
+
     test("parseSamplesheet - without per_sample_design a blank condition is the row's sample name") {
         function "parseSamplesheet"
         when {
