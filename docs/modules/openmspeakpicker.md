@@ -10,27 +10,30 @@ This module supports in-memory or low-memory processing modes and configurable M
 
 ## Inputs
 
-| Channel   | Type     | Description                                |
-| --------- | -------- | ------------------------------------------ |
-| meta      | val(map) | Sample metadata map (uses `meta.mzml_id`)  |
-| mzml_file | path     | Input mzML file in profile mode (`*.mzML`) |
+| Channel   | Type     | Description                                               |
+| --------- | -------- | --------------------------------------------------------- |
+| meta      | val(map) | Sample metadata map (`meta.id` is the default log prefix) |
+| mzml_file | path     | Input mzML file in profile mode (`*.mzML`)                |
 
 ## Outputs
 
-| Channel      | Type             | Description                              |
-| ------------ | ---------------- | ---------------------------------------- |
-| mzmls_picked | tuple(val, path) | Centroided mzML file (`*.mzML`)          |
-| versions     | path             | PeakPickerHiRes version (`versions.yml`) |
-| log          | path             | Log file (`*.log`)                       |
+| Channel         | Type                          | Description                                                  |
+| --------------- | ----------------------------- | ------------------------------------------------------------ |
+| mzmls_picked    | tuple(meta, path)             | Centroided file in `picked/` with the original mzML filename |
+| versions_openms | tuple(process, tool, version) | PeakPickerHiRes version (topic: `versions`)                  |
+| log             | tuple(meta, path)             | Peak picking log (`<prefix>_pp.log`)                         |
 
 ## Parameters
 
-| Parameter                    | Default | Description                                                    |
-| ---------------------------- | ------- | -------------------------------------------------------------- |
-| ext.args                     | ''      | Additional CLI arguments appended to `PeakPickerHiRes` command |
-| params.peakpicking_inmemory  | -       | Processing mode: `inmemory` or `lowmemory`                     |
-| params.peakpicking_ms_levels | -       | MS levels for peak picking (sets `-algorithm:ms_levels`)       |
-| params.pp_debug              | -       | Debug level (sets `-debug`)                                    |
+| Parameter                    | Default   | Description                                            |
+| ---------------------------- | --------- | ------------------------------------------------------ |
+| ext.prefix                   | `meta.id` | Log file prefix                                        |
+| ext.args                     | See below | Arguments passed to `PeakPickerHiRes`                  |
+| params.peakpicking_inmemory  | `false`   | Selects `lowmemory` by default or `inmemory` when true |
+| params.peakpicking_ms_levels | `null`    | Sets `-algorithm:ms_levels` when supplied              |
+| params.pp_debug              | `0`       | Sets `-debug`                                          |
+
+`conf/modules.config` builds `ext.args` from the three pipeline parameters above.
 
 ## Container
 
@@ -38,7 +41,8 @@ This module supports in-memory or low-memory processing modes and configurable M
 
 ## Usage
 
-Used in the `FILE_PREPARATION` subworkflow (`subworkflows/local/file_preparation/main.nf`) to convert profile-mode spectra to centroided format before database search and quantification.
+Enable `--openms_peakpicking` to run this step in `FILE_PREPARATION` (`subworkflows/local/file_preparation/main.nf`).
+It processes mzML inputs and mzML files converted from Thermo `.raw`. Bruker `.d` and `.dia` inputs bypass this step.
 
 ## References
 
