@@ -126,10 +126,10 @@ def format_modifications(mod_string, mod_type):
 
 
 def technical_replicate(row):
-    """Keep each injection's explicit number. Missing or blank cells always give 1."""
+    """Return the explicit injection number, or None for a blank or absent cell."""
     value = (row.get("technical_replicate") or "").strip()
     if not value:
-        return "1"
+        return None
     if not re.fullmatch(r"[0-9]+", value) or int(value) < 1:
         sys.exit(f"ERROR: technical_replicate must be a positive integer, got '{value}' for {row['spectra']}")
     return str(int(value))
@@ -246,9 +246,12 @@ def generate_sdrf(input_csv, params, output_path, database):
     assign_replicates(rows, per_sample_design=params.get("per_sample_design", False))
     for row in rows:
         row["_technical_replicate"] = technical_replicate(row)
-    if any(not (row.get("technical_replicate") or "").strip() for row in rows):
-        print("WARNING: Missing technical_replicate values default to 1 in the SDRF. "
-              "Specify the injection numbers explicitly for repeated measurements.", file=sys.stderr)
+    has_technical_replicates = any(row["_technical_replicate"] is not None for row in rows)
+    if has_technical_replicates:
+        missing = [row["spectra"] for row in rows if row["_technical_replicate"] is None]
+        if missing:
+            sys.exit(f"ERROR: Missing technical_replicate for {', '.join(missing)}. "
+                     "Give a positive integer on every row or leave the entire column blank.")
 
     # Extract experiment params
     # --organism / iProteome organism, else FragPipe's guess from the searched FASTA's OS= headers
@@ -267,6 +270,8 @@ def generate_sdrf(input_csv, params, output_path, database):
     # Format modifications: one column each, at least one fixed and one variable column
     mod_cells = format_modifications(fixed_mods, "fixed") + format_modifications(variable_mods, "variable")
     header = SDRF_COLUMNS[:MOD_COLUMN] + ["comment[modification parameters]"] * len(mod_cells) + SDRF_COLUMNS[MOD_COLUMN + 1:]
+    if not has_technical_replicates:
+        header.remove("comment[technical replicate]")
 
     assays = assay_names(rows)
 
@@ -301,7 +306,7 @@ def generate_sdrf(input_csv, params, output_path, database):
                 label_str,                                      # comment[label]
                 ARCHIVE_SUFFIX.sub("", os.path.basename(filepath)),  # comment[data file]
                 filepath,                                       # comment[file uri]
-                row["_technical_replicate"],                    # comment[technical replicate]
+                *([row["_technical_replicate"]] if has_technical_replicates else []),
                 fraction,                                       # comment[fraction identifier]
                 map_enzyme(enzyme),                             # comment[cleavage agent details]
                 instrument or "NT=mass spectrometer;AC=MS:1000031",  # comment[instrument]

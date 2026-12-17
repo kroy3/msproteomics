@@ -52,7 +52,7 @@
                 "type": "integer",
                 "minimum": 1,
                 "meta": ["technical_replicate"],
-                "description": "Technical replicate number for this measurement in the samplesheet SDRF. A missing or blank value gives 1.",
+                "description": "Technical replicate number for the samplesheet SDRF. Enter a positive integer on every row or omit the values for the entire sheet. An absent or entirely blank column is omitted from the SDRF.",
                 "errorMessage": "technical_replicate must be a positive integer"
             },
             "data_type": {

@@ -30,7 +30,7 @@ Only `sample` and `spectra` are required.
 | `fraction`            | Fraction number for fractionated experiments; leave empty for single-shot                                   | No       |
 | `experiment`          | FragPipe experiment name (the "Experiment" column of the FragPipe manifest)                                 | No       |
 | `bioreplicate`        | FragPipe bioreplicate, an integer (the "Bioreplicate" column of the FragPipe manifest)                      | No       |
-| `technical_replicate` | Positive integer for this measurement in the samplesheet SDRF. Missing or blank values default to `1`.      | No       |
+| `technical_replicate` | Injection number in the samplesheet SDRF. Supply a positive integer on every row or leave all rows blank.   | No       |
 | `data_type`           | FragPipe data type: `DDA`, `DDA+`, `DIA`, `DIA-Quant`, `DIA-Lib` or `GPF-DIA` (the manifest's 4th column)   | No       |
 
 DIA-NN and FragPipe use the spectra filename stem as the run ID (`meta.id`) for every input file, including single injections and fractions.
@@ -48,7 +48,10 @@ A,/data/raw/a2.mzML,control,7,2
 
 The runs are `a1` and `a2`. Both keep sample `A` and biological replicate `7`.
 The samplesheet SDRF records `1` and `2` in `comment[technical replicate]`.
-If you leave both cells blank or omit the column, both values are `1`. The pipeline never infers replicate numbers from filenames or row order.
+If you omit `technical_replicate` or leave the entire column blank, the samplesheet SDRF omits `comment[technical replicate]`.
+If you need downstream tools such as OpenMS to distinguish repeated injections, supply their numbers explicitly. An omitted column means the technical replicate structure is unknown.
+If you enter any numbers, supply a positive integer on every row, including each fraction and TMT channel.
+A partially filled column stops the run and identifies the files with missing values. The pipeline never infers technical replicate numbers from filenames or row order.
 This column does not affect run IDs, fraction numbers, FragPipe groups or the MSstats experimental design.
 
 Compressed spectra and `.dia` files are for `--mode diann` only.

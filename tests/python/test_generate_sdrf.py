@@ -209,7 +209,7 @@ class TestDataFile(unittest.TestCase):
 
 
 class TestTechnicalReplicate(unittest.TestCase):
-    """comment[technical replicate]: repeated injections of one sample, fraction and label are numbered 1, 2, ..."""
+    """Only explicit technical replicate numbers appear in the samplesheet SDRF."""
 
     def technical_replicates(self, samplesheet):
         with tempfile.TemporaryDirectory() as tmp:
@@ -218,27 +218,35 @@ class TestTechnicalReplicate(unittest.TestCase):
             out = Path(tmp) / "out.sdrf.tsv"
             gs.generate_sdrf(str(sheet), {"organism": "Homo sapiens"}, str(out), str(FIXTURES / "test.fasta"))
             with open(out, newline="") as fh:
-                return [r["comment[technical replicate]"] for r in csv.DictReader(fh, delimiter="\t")]
+                header, *rows = csv.reader(fh, delimiter="\t")
+                self.assertTrue(all(len(row) == len(header) for row in rows))
+                self.assertEqual([row[header.index("comment[fraction identifier]")] for row in rows],
+                                 [r.get("fraction") or "1" for r in csv.DictReader(samplesheet.splitlines())])
+                if "comment[technical replicate]" not in header:
+                    return None
+                return [row[header.index("comment[technical replicate]")] for row in rows]
 
-    def test_one_file_per_sample_is_technical_replicate_1(self):
-        self.assertEqual(self.technical_replicates("sample,spectra\nA,a.mzML\nB,b.mzML\n"), ["1", "1"])
+    def test_one_file_per_sample_without_a_replicate_column(self):
+        self.assertIsNone(self.technical_replicates("sample,spectra\nA,a.mzML\nB,b.mzML\n"))
 
-    def test_injections_of_one_sample_are_numbered(self):
+    def test_injections_of_one_sample_are_not_numbered_automatically(self):
         sheet = "sample,spectra,condition\nA,a1.mzML,ctrl\nB,b1.mzML,trt\nA,a2.mzML,ctrl\nA,a3.mzML,ctrl\n"
-        self.assertEqual(self.technical_replicates(sheet), ["1", "1", "2", "3"])
+        self.assertIsNone(self.technical_replicates(sheet))
 
-    def test_fractions_of_one_sample_are_one_technical_replicate(self):
-        sheet = "sample,spectra,fraction\nA,a_f1.mzML,1\nA,a_f2.mzML,2\n"
-        self.assertEqual(self.technical_replicates(sheet), ["1", "1"])
+    def test_fractions_with_blank_technical_replicates_omit_the_column(self):
+        sheet = "sample,spectra,fraction,technical_replicate\nA,a_f1.mzML,1,\nA,a_f2.mzML,2,\n"
+        self.assertIsNone(self.technical_replicates(sheet))
 
-    def test_injections_of_a_fractionated_sample_are_numbered_per_fraction(self):
-        # a blank fraction is fraction 1, as in parseSamplesheet
-        sheet = "sample,spectra,fraction\nA,a_f1_r1.mzML,1\nA,a_f2_r1.mzML,2\nA,a_f1_r2.mzML,\nA,a_f2_r2.mzML,2\n"
-        self.assertEqual(self.technical_replicates(sheet), ["1", "1", "2", "2"])
+    def test_injections_of_a_fractionated_sample_keep_explicit_numbers(self):
+        sheet = (
+            "sample,spectra,fraction,technical_replicate\n"
+            "A,a_f1_r2.mzML,1,2\nA,a_f2_r1.mzML,2,1\nA,a_f1_r1.mzML,,1\nA,a_f2_r2.mzML,2,2\n"
+        )
+        self.assertEqual(self.technical_replicates(sheet), ["2", "1", "1", "2"])
 
-    def test_channels_of_one_file_are_technical_replicate_1(self):
+    def test_channels_of_one_file_do_not_imply_technical_replicates(self):
         sheet = "sample,spectra,label\nS1,plex1.mzML,TMT126\nS2,plex1.mzML,TMT127N\n"
-        self.assertEqual(self.technical_replicates(sheet), ["1", "1"])
+        self.assertIsNone(self.technical_replicates(sheet))
 
 
 class TestModifications(unittest.TestCase):

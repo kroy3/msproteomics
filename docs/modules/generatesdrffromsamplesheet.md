@@ -20,6 +20,9 @@ Otherwise, or when the sample has no condition, a blank takes the sample name.
 
 ## Outputs
 
+The module includes `comment[technical replicate]` only if `technical_replicate` contains a positive integer on every row.
+Omit the input column or leave it entirely blank to omit this field from the SDRF. A partially filled column fails validation.
+
 | Channel         | Type  | Description                                                        |
 | --------------- | ----- | ------------------------------------------------------------------ |
 | sdrf            | path  | Generated SDRF-proteomics file (`*.sdrf.tsv`)                      |

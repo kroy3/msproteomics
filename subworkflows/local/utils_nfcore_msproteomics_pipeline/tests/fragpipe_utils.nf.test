@@ -503,7 +503,7 @@ nextflow_function {
                 ss.parentFile.mkdirs()
                 ss.text = "sample,spectra,fraction,bioreplicate,technical_replicate\\n" +
                     "A,\${fixtures}/ctrl_1.mzML,1,7,2\\n" +
-                    "A,\${fixtures}/ctrl_2.mzML,1,7,\\n" +
+                    "A,\${fixtures}/ctrl_2.mzML,1,7,1\\n" +
                     "A,\${fixtures}/dia.mzML.gz,2,7,2\\n"
                 input[0] = ss.toString()
                 input[1] = "${baseDir}/assets/schema_input.json"
@@ -548,6 +548,58 @@ nextflow_function {
                 { assert function.failed },
                 { assert (function.stdout + function.stderr).any { line -> line.contains("Run ID 'run'") && line.contains('one/run.raw') && line.contains('two/run.mzML.gz') } }
             )
+        }
+    }
+
+    [['DIA-NN', true], ['FragPipe', false]].each { mode, diann ->
+        test("parseSamplesheet - ${mode} accepts an entirely blank technical_replicate column") {
+            function "parseSamplesheet"
+            when {
+                function {
+                    """
+                    def fixtures = "${baseDir}/tests/fixtures/spectra"
+                    def ss = new File("${outputDir}/blank.csv")
+                    ss.parentFile.mkdirs()
+                    ss.text = "sample,spectra,technical_replicate\\nA,\${fixtures}/ctrl_1.mzML,\\nB,\${fixtures}/ctrl_2.mzML,\\n"
+                    input[0] = ss.toString()
+                    input[1] = "${baseDir}/assets/schema_input.json"
+                    input[2] = ${diann}
+                    input[3] = ${diann}
+                    """
+                }
+            }
+            then {
+                assertAll(
+                    { assert function.success },
+                    { assert function.result.collect { row -> row[0].id } == ['ctrl_1', 'ctrl_2'] }
+                )
+            }
+        }
+
+        test("parseSamplesheet - ${mode} identifies the file missing a technical_replicate") {
+            function "parseSamplesheet"
+            when {
+                function {
+                    """
+                    def fixtures = "${baseDir}/tests/fixtures/spectra"
+                    def ss = new File("${outputDir}/partial.csv")
+                    ss.parentFile.mkdirs()
+                    ss.text = "sample,spectra,technical_replicate\\nA,\${fixtures}/ctrl_1.mzML,\\nB,\${fixtures}/ctrl_2.mzML,2\\n"
+                    input[0] = ss.toString()
+                    input[1] = "${baseDir}/assets/schema_input.json"
+                    input[2] = ${diann}
+                    input[3] = ${diann}
+                    """
+                }
+            }
+            then {
+                assertAll(
+                    { assert function.failed },
+                    { assert (function.stdout + function.stderr).any { line ->
+                        line.contains('Missing technical_replicate') && line.contains('ctrl_1.mzML') && line.contains('every row')
+                    } }
+                )
+            }
         }
     }
 

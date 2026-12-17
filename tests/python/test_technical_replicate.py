@@ -30,16 +30,25 @@ class TestTechnicalReplicate(unittest.TestCase):
         with self.generate(contents).open(newline="") as fh:
             return list(csv.DictReader(fh, delimiter="\t"))
 
-    def test_absent_column_does_not_number_repeated_injections(self):
-        rows = self.rows("sample,spectra\nA,a1.mzML\nA,a2.mzML\n")
-        self.assertEqual([row[TECH] for row in rows], ["1", "1"])
+    def test_absent_and_blank_columns_give_identical_sdrfs(self):
+        absent = self.generate("sample,spectra\nA,a1.mzML\nA,a2.mzML\n")
+        blank = self.generate("sample,spectra,technical_replicate\nA,a1.mzML,\nA,a2.mzML,\n")
+        self.assertNotIn(TECH, absent.read_text())
+        self.assertEqual(absent.read_bytes(), blank.read_bytes())
 
-    def test_explicit_values_follow_each_injection_and_blank_defaults_to_one(self):
+    def test_explicit_values_follow_each_injection(self):
         rows = self.rows(
             "sample,spectra,technical_replicate\n"
-            "A,a3.mzML,003\nA,a1.mzML,\nA,a2.mzML,2\n"
+            "A,a3.mzML,003\nA,a1.mzML,1\nA,a2.mzML,2\n"
         )
         self.assertEqual([row[TECH] for row in rows], ["3", "1", "2"])
+
+    def test_partial_column_names_the_missing_files(self):
+        with self.assertRaises(SystemExit) as error:
+            self.generate("sample,spectra,technical_replicate\nA,a1.mzML,\nA,a2.mzML,2\nB,b.mzML,\n")
+        for detail in ("technical_replicate", "a1.mzML", "b.mzML", "every row"):
+            self.assertIn(detail, str(error.exception))
+        self.assertNotIn("a2.mzML", str(error.exception))
 
     def test_technical_replicate_does_not_change_other_fields(self):
         rows = self.rows(
@@ -62,6 +71,8 @@ class TestTechnicalReplicate(unittest.TestCase):
     def test_qpx_obs_keeps_the_value_for_each_run(self):
         from qpx_export_lib import sdrf_obs_table
 
-        path = self.generate("sample,spectra,technical_replicate\nA,a2.mzML,2\nA,a1.mzML,\n")
+        path = self.generate("sample,spectra,technical_replicate\nA,a2.mzML,2\nA,a1.mzML,1\n")
         obs = sdrf_obs_table(path)
         self.assertEqual(obs["comment_technical_replicate"].to_dict(), {"a2": "2", "a1": "1"})
+        absent = self.generate("sample,spectra\nA,a1.mzML\nA,a2.mzML\n")
+        self.assertNotIn("comment_technical_replicate", sdrf_obs_table(absent).columns)
