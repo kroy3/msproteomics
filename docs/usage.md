@@ -82,7 +82,8 @@ The `condition` column does not affect grouping.
 A blank `data_type` is guessed from the file path as FragPipe does: `DDA` if the path contains `dda` (any case), `_Q1.`, `_Q2.`, `_Q3.` or `_diatracer.`; else `DIA` if it contains `DIA`; else `DDA+` if it contains `WWA`; else `DDA`.
 The data type selects the MSFragger parameter set (`fragger.params`, `fragger_dia.params` for DIA and DIA-Lib, `fragger_gpfdia.params`, `fragger_dda_plus.params`), the PercolatorOutputToPepXML mode (DDA only for `DDA`) and which files DIA-Umpire (not `DDA`, `DDA+` or `DIA-Quant`) and diaTracer (`DIA`, `DIA-Lib`, `GPF-DIA` `.d` files) process; their outputs are searched as `DDA`.
 `DIA-Quant` files are not searched and do not go into the spectral library; they are only for DIA-NN quantification.
-The bookkeeping SDRF (`sdrf/samplesheet.sdrf.tsv`) records each file's acquisition method from its data type: data-dependent for `DDA` and `DDA+`, data-independent for the others.
+The samplesheet SDRF (`sdrf/samplesheet.sdrf.tsv`) records the original file's acquisition method before any conversion or preprocessing.
+FragPipe data types `DDA` and `DDA+` map to data-dependent acquisition. `DIA`, `DIA-Quant`, `DIA-Lib` and `GPF-DIA` map to data-independent acquisition.
 
 #### Spectral library and DIA-NN quantification (FragPipe pipeline mode)
 

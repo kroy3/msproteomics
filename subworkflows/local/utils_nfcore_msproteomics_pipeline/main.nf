@@ -596,7 +596,7 @@ def diannExperimentalDesign(rows) {
  *        FragPipe data type, sdrfAcquisitionMethods); empty: every file has the mode's method
  * @return JSON string with SDRF metadata
  */
-def generateSdrfBookkeeping(pipeline_params, organism, acquisition_by_file) {
+def generateSdrfBookkeeping(pipeline_params, organism, acquisition_by_file = [:]) {
     def params_map = [
         organism:                  organism,
         enzyme:                    pipeline_params.enzyme ?: 'Trypsin/P',

@@ -77,8 +77,8 @@ workflow MSPROTEOMICS_FRAGPIPE {
 
     GENERATESDRFFROMSAMPLESHEET(
         channel.fromPath(params.input, checkIfExists: true),
-        // DIA files of a FragPipe run (samplesheet data_type) are DIA in the SDRF, not the mode's DDA
-        generateSdrfBookkeeping(params, resolveOrganism(proteome, params), sdrfAcquisitionMethods(samplesheet_rows)),
+        // Use each original filename before raw conversion and DIA preprocessing.
+        generateSdrfBookkeeping(params, resolveOrganism(proteome, params), sdrfAcquisitionMethods(spectra_files)),
         file(fragpipe_database, glob: false, checkIfExists: true)
     )
 

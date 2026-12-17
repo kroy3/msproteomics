@@ -2,6 +2,8 @@
 
 import csv
 import importlib.util
+import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -58,11 +60,40 @@ class TestAcquisitionMethod(unittest.TestCase):
 
     def test_fragpipe_dia_file_is_dia_and_dda_file_is_dda(self):
         methods = self.methods({"acquisition_method": "DDA", "acquisition_by_file": {"a_dda.mzML": "DDA", "b_dia.mzML": "DIA"}})
-        self.assertEqual(methods, {"a_dda.mzML": gs.ACQUISITION_METHOD["DDA"], "b_dia.mzML": gs.ACQUISITION_METHOD["DIA"]})
+        self.assertEqual(methods, {
+            "a_dda.mzML": "NT=Data-dependent acquisition;AC=PRIDE:0000627",
+            "b_dia.mzML": "NT=Data-independent acquisition;AC=PRIDE:0000450",
+        })
 
     def test_file_missing_from_the_map_has_the_mode_method(self):
         methods = self.methods({"acquisition_method": "DDA", "acquisition_by_file": {"b_dia.mzML": "DIA"}})
         self.assertEqual(methods["a_dda.mzML"], gs.ACQUISITION_METHOD["DDA"])
+
+    def test_large_map_on_stdin_matches_inline_json_and_reaches_qpx(self):
+        from qpx_export_lib import sdrf_obs_table
+
+        with tempfile.TemporaryDirectory() as tmp:
+            sheet = Path(tmp) / "samples.csv"
+            sheet.write_text("sample,spectra,technical_replicate\nA,/data/O'Brien.raw,1\nA,s3://bucket/run.2.d,2\n")
+            output = sheet.with_suffix(".tsv")
+            cmd = [
+                sys.executable, str(BIN / "generate_sdrf.py"), "--input", str(sheet),
+                "--database", str(FIXTURES / "test.fasta"), "--output", str(output), "--params",
+            ]
+            methods = {"O'Brien.raw": "DDA", "run.2.d": "DIA"}
+            params = {"organism": "Homo sapiens", "acquisition_by_file": methods}
+            subprocess.run([*cmd, json.dumps(params)], check=True)
+            expected = output.read_bytes()
+            # A cohort's file map can exceed the maximum size of one command-line argument.
+            methods.update({f"long_experiment_name_{i}.mzML": "DIA" for i in range(5000)})
+            subprocess.run([*cmd, "-"], input=json.dumps(params), text=True, check=True)
+            self.assertEqual(output.read_bytes(), expected)
+            obs = sdrf_obs_table(output)
+            self.assertEqual(
+                obs["comment_proteomics_data_acquisition_method"].to_dict(),
+                {"O'Brien": gs.ACQUISITION_METHOD["DDA"], "run.2": gs.ACQUISITION_METHOD["DIA"]},
+            )
+            self.assertEqual(obs["comment_technical_replicate"].tolist(), ["1", "2"])
 
 
 if __name__ == "__main__":

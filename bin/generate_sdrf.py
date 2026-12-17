@@ -52,9 +52,10 @@ DISSOCIATION_ONTOLOGY = {
     "EThcD": "NT=EThcD;AC=MS:1002631",
 }
 
+# The SDRF-Proteomics ms-proteomics template requires descendants of PRIDE:0000659.
 ACQUISITION_METHOD = {
-    "DIA": "NT=Data-independent acquisition;AC=MS:1003215",
-    "DDA": "NT=Data-dependent acquisition;AC=MS:1003214",
+    "DIA": "NT=Data-independent acquisition;AC=PRIDE:0000450",
+    "DDA": "NT=Data-dependent acquisition;AC=PRIDE:0000627",
 }
 
 # SDRF column order
@@ -99,7 +100,7 @@ def map_dissociation(method):
 
 
 def map_acquisition(method):
-    """Map acquisition method to MS ontology string."""
+    """Map acquisition method to the SDRF-Proteomics PRIDE term."""
     if method in ACQUISITION_METHOD:
         return ACQUISITION_METHOD[method]
     return f"NT={method}"
@@ -324,7 +325,7 @@ def main():
         "--input", required=True, help="Path to input CSV samplesheet"
     )
     parser.add_argument(
-        "--params", required=True, help="JSON string of experiment-level parameters"
+        "--params", required=True, help="JSON parameters, or '-' to read JSON from standard input"
     )
     parser.add_argument(
         "--output", required=True, help="Path to output SDRF TSV file"
@@ -334,7 +335,7 @@ def main():
     )
     args = parser.parse_args()
 
-    params = json.loads(args.params)
+    params = json.load(sys.stdin) if args.params == "-" else json.loads(args.params)
     generate_sdrf(args.input, params, args.output, args.database)
 
 

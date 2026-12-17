@@ -158,7 +158,7 @@ def fragpipeDataTypes() {
  * Acquisition method of each samplesheet file, for the bookkeeping SDRF: DDA for FragPipe's DDA and
  * DDA+ files (DDA+ is a search mode for DDA data), DIA for DIA, DIA-Quant, DIA-Lib and GPF-DIA files.
  *
- * @param rows parseSamplesheet rows ([meta, spectra], meta.data_type resolved)
+ * @param rows One [meta, spectra] per input file after uniqueSpectraFiles validates the channel rows
  * @return Map of spectra file name -> 'DDA' or 'DIA'
  */
 def sdrfAcquisitionMethods(rows) {
