@@ -89,11 +89,44 @@ class TestParseContrasts(unittest.TestCase):
     def test_explicit_contrasts(self):
         self.assertEqual(self.contrasts("B-A;C-A", ["A", "B", "C"], ""), {"B-A": [-1, 1, 0], "C-A": [-1, 0, 1]})
 
+    def test_explicit_contrast_keeps_literal_punctuation(self):
+        self.assertEqual(self.contrasts("O'Brien-$WT", ["$WT", "O'Brien"], ""), {"O'Brien-$WT": [-1, 1]})
+
     def test_explicit_contrasts_numeric_conditions(self):
         # R read "2-1" as the number 1, a row of 1s that compares nothing
         self.assertEqual(
             self.contrasts("2-1;3-1", ["1", "2", "3"], ""), {"2-1": [-1, 1, 0], "3-1": [-1, 0, 1]}
         )
+
+    def test_numeric_condition_names_and_scalar_weights(self):
+        self.assertEqual(
+            self.contrasts("(2+3)/2-1;2*2-1;3*0.5-1", ["1", "2", "3"], ""),
+            {"(2+3)/2-1": [-1, 0.5, 0.5], "2*2-1": [-1, 2, 0], "3*0.5-1": [-1, 0, 0.5]},
+        )
+        self.assertEqual(
+            self.contrasts("1e-2*2-1;E-2", ["1", "2", "E"], ""),
+            {"1e-2*2-1": [-1, 0.01, 0], "E-2": [0, -1, 1]},
+        )
+        self.assertEqual(
+            self.contrasts("(B+C) / 2-A;(B-C)*2", ["A", "B", "C", "2"], ""),
+            {"(B+C) / 2-A": [-1, 0.5, 0.5, 0], "(B-C)*2": [0, 2, -2, 0]},
+        )
+
+    def test_explicit_contrasts_reject_unknown_labels_and_invalid_weights(self):
+        for contrast in ("4-1", "TRUE-1", "(2-1)/0", "(2-1)/(1/0)", "(2-1)/1e309", "A*B", "A/B"):
+            with self.subTest(contrast=contrast):
+                out = self.run_contrasts(contrast, ["1", "2", "3", "A", "B"], "")
+                self.assertNotEqual(out.returncode, 0)
+                self.assertIn("conditions: 1, 2, 3, A, B", out.stderr)
+
+    def test_explicit_contrasts_reject_malformed_expressions(self):
+        for contrast in ("A-B;", "A-B;;B-A", "A-B\nB-A", "A-B # ignored", "A-(", "abs(A-B)"):
+            with self.subTest(contrast=contrast):
+                out = self.run_contrasts(contrast, ["A", "B"], "")
+                self.assertNotEqual(out.returncode, 0)
+        out = self.run_contrasts("A-B", ["A", "", "B"], "")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("Condition names must be nonempty", out.stderr)
 
     def test_explicit_contrasts_logical_conditions(self):
         # R read "TRUE-FALSE" as TRUE - FALSE = 1

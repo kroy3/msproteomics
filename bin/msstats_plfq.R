@@ -79,7 +79,10 @@ parse_contrasts <- function(l, contrast_str, lvls) {
             }
         }
     } else {
-        contrast_lst <- unlist(strsplit(contrast_str, ";"))
+        if (grepl("(^|;)[[:space:]]*(;|$)", contrast_str)) {
+            stop("Empty contrast in --contrasts", call. = FALSE)
+        }
+        contrast_lst <- strsplit(contrast_str, ";", fixed = TRUE)[[1]]
         contrast_mat <- make_contrasts(contrast_lst, lvls)
     }
     print("Contrasts to be tested:")
@@ -87,20 +90,8 @@ parse_contrasts <- function(l, contrast_str, lvls) {
     return(contrast_mat)
 }
 
-#' This functions hels to define the contrasts that will be compare.
-#'
-#' @param contrasts
-#' @param levels
-#'
-#' @return
+#' Build one row of coefficients per explicit contrast, one column per condition.
 make_contrasts <- function(contrasts, levels) {
-    #helper function
-    indicatorRow <- function(pos,len){
-        row <- rep(0,len)
-        row[pos] <- 1
-        return(row)
-    }
-
     if (is.factor(levels)) levels <- levels(levels)
     if (!is.character(levels)) levels <- colnames(levels)
 
@@ -114,33 +105,66 @@ make_contrasts <- function(contrasts, levels) {
         stop("No contrasts given")
     }
 
-    # emptyenv() as parent: a name that is not a condition is an error, not R's T, pi or c
-    levelsenv <- new.env(parent = emptyenv())
-    for (i in 1:l) {
-        assign(levels[i], indicatorRow(i,l), pos=levelsenv)
-    }
-    # the arithmetic a contrast may use, looked up in levelsenv's own frame
-    for (op in c("+", "-", "*", "/", "(")) {
-        assign(op, get(op, envir = baseenv()), pos = levelsenv)
+    if (anyNA(levels) || any(!nzchar(trimws(levels)))) {
+        stop("Condition names must be nonempty", call. = FALSE)
     }
 
-    contrastmat <- matrix(0, l, ncontr, dimnames=list(Levels=levels,Contrasts=contrasts))
-    for (j in 1:ncontr) {
-        contrastsj <- parse(text = quote_levels(contrasts[j], levels))
-        unknown <- setdiff(all.vars(contrastsj), levels)
-        if (length(unknown) > 0) {
-            stop(paste0("Contrast '", contrasts[j], "' names ", paste0("'", unknown, "'", collapse = ", "),
-                        ", not a condition of the input (conditions: ", paste(levels, collapse = ", "), ")"),
-                 call. = FALSE)
-        }
-        row <- eval(contrastsj, envir = levelsenv)
-        if (length(row) != l) {
-            stop(paste0("Contrast '", contrasts[j], "' names no condition of the input (conditions: ",
+    contrastmat <- matrix(0, ncontr, l, dimnames = list(Contrasts = contrasts, Levels = levels))
+    for (j in seq_along(contrasts)) {
+        fail <- function(reason) {
+            stop(paste0("Contrast '", contrasts[j], "' ", reason, " (conditions: ",
                         paste(levels, collapse = ", "), ")"), call. = FALSE)
         }
-        contrastmat[,j] <- row
+        parsed <- tryCatch(parse(text = quote_levels(contrasts[j], levels), keep.source = TRUE),
+                           error = function(e) fail("is malformed"))
+        if (length(parsed) != 1L || any(getParseData(parsed)$token == "COMMENT")) {
+            fail("must contain one expression")
+        }
+        names_used <- all.vars(parsed)
+        if (!length(names_used)) fail("names no condition of the input")
+        unknown <- setdiff(names_used, levels)
+        if (length(unknown)) fail(paste0("names '", unknown[1], "', not a condition of the input"))
+
+        contrastmat[j, ] <- contrast_value(parsed[[1]], levels, fail)
     }
-    return(t(contrastmat))
+    return(contrastmat)
+}
+
+# Read only linear combinations of condition indicators. Numeric labels are
+# conditions in sums and differences, but a divisor is always a scalar.
+contrast_value <- function(x, levels, fail, weight = FALSE) {
+    if (is.name(x)) {
+        if (!weight) return(as.numeric(levels == as.character(x)))
+        x <- suppressWarnings(as.numeric(as.character(x)))
+    }
+    if (weight && is.numeric(x) && is.finite(x)) return(x)
+    if (!is.call(x) || !is.name(x[[1]])) fail("expected a condition or a numeric weight")
+
+    op <- as.character(x[[1]])
+    if (length(x) == 2L && op %in% c("+", "-", "(")) {
+        value <- contrast_value(x[[2]], levels, fail, weight)
+        return(if (op == "-") -value else value)
+    }
+    if (length(x) != 3L || !op %in% c("+", "-", "*", "/")) fail("uses unsupported syntax")
+
+    left <- x[[2]]
+    right <- x[[3]]
+    if (op == "*" && !weight) {
+        # Prefer a literal as the coefficient. If both sides name conditions,
+        # a leading number wins: 2*3 is twice group 3, even with a group 2.
+        first <- left
+        while (is.call(first) && length(first) == 2L) first <- first[[2]]
+        numeric_label <- is.name(first) && is.finite(suppressWarnings(as.numeric(as.character(first))))
+        if (!length(all.vars(left)) || (numeric_label && length(all.vars(right)))) {
+            left <- x[[3]]
+            right <- x[[2]]
+        }
+    }
+    a <- contrast_value(left, levels, fail, weight)
+    b <- contrast_value(right, levels, fail, weight || op %in% c("*", "/"))
+    value <- switch(op, "+" = a + b, "-" = a - b, "*" = a * b, "/" = a / b)
+    if (!all(is.finite(value))) fail("has non-finite coefficients")
+    value
 }
 
 #' Quote the condition names in one contrast so R reads each as a name
@@ -162,7 +186,11 @@ quote_levels <- function(contrast, levels) {
     n <- nchar(contrast)
     while (i <= n) {
         matched <- NA_character_
-        if (substr(contrast, i - 1, i - 1) %in% boundary) {
+        # In a weight such as 1e-2, the exponent is part of the number even if a group is named 2.
+        prev <- substr(contrast, i - 1, i - 1)
+        exponent <- prev %in% c("+", "-") &&
+            grepl("(^|[[:blank:]+*/()-])([0-9]+[.]?[0-9]*|[.][0-9]+)[eE]$", substr(contrast, 1, i - 2))
+        if (prev %in% boundary && !exponent) {
             for (lvl in ordered) {
                 end <- i + nchar(lvl) - 1
                 if (substr(contrast, i, end) == lvl && substr(contrast, end + 1, end + 1) %in% boundary) {
