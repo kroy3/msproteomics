@@ -14,7 +14,7 @@ tools:
 input:
   - samplesheet:
       type: file
-      description: CSV samplesheet with columns sample, spectra, condition (and optional label, fraction, replicate)
+      description: CSV samplesheet with sample and spectra, and optional condition, label, fraction, bioreplicate and technical_replicate
       pattern: "*.csv"
   - params_json:
       type: string

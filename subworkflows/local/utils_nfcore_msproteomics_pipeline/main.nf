@@ -611,6 +611,10 @@ def generateSdrfBookkeeping(pipeline_params, organism, acquisition_by_file) {
     if (acquisition_by_file) {
         params_map.acquisition_by_file = acquisition_by_file
     }
+    // Match parseSamplesheet: only DIA-NN propagates a condition to other runs of the sample.
+    if (pipeline_params.mode == 'diann') {
+        params_map.per_sample_design = true
+    }
     return groovy.json.JsonOutput.toJson(params_map)
 }
 

@@ -816,6 +816,27 @@ nextflow_function {
         }
     }
 
+    test("generateSdrfBookkeeping - DIA-NN shares conditions across runs of each sample") {
+        function "generateSdrfBookkeeping"
+        when {
+            function {
+                """
+                input[0] = [mode: 'diann', precursor_mass_tolerance: 5, precursor_mass_tolerance_unit: 'ppm', fragment_mass_tolerance: 18, fragment_mass_tolerance_unit: 'ppm']
+                input[1] = 'Homo sapiens'
+                """
+            }
+        }
+        then {
+            def json = new groovy.json.JsonSlurper().parseText(function.result)
+            assertAll(
+                { assert function.success },
+                { assert json.per_sample_design == true },
+                { assert json.acquisition_method == 'DIA' },
+                { assert !json.containsKey('acquisition_by_file') }
+            )
+        }
+    }
+
     test("generateSdrfBookkeeping - fragpipe mode gives DDA JSON") {
         function "generateSdrfBookkeeping"
         when {

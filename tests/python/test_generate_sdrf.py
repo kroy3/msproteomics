@@ -88,6 +88,65 @@ class TestFraction(unittest.TestCase):
         self.assertEqual(self.fractions("sample,spectra\nA,a.mzML\n"), ["1"])
 
 
+class TestAssayName(unittest.TestCase):
+    """assay name: one per MS run; source name + assay name + comment[label] unique (SDRF-Proteomics row uniqueness)."""
+
+    def sdrf(self, samplesheet):
+        with tempfile.TemporaryDirectory() as tmp:
+            sheet = Path(tmp) / "s.csv"
+            sheet.write_text(samplesheet)
+            out = Path(tmp) / "out.sdrf.tsv"
+            gs.generate_sdrf(str(sheet), {"organism": "Homo sapiens"}, str(out), str(FIXTURES / "test.fasta"))
+            with open(out, newline="") as fh:
+                return list(csv.DictReader(fh, delimiter="\t"))
+
+    def assert_rows_unique(self, rows):
+        keys = [(r["source name"], r["assay name"], r["comment[label]"]) for r in rows]
+        self.assertEqual(len(keys), len(set(keys)), keys)
+
+    def test_one_file_per_sample_keeps_the_sample_name(self):
+        rows = self.sdrf("sample,spectra,condition\nA,a.mzML,ctrl\nB,b.mzML,trt\n")
+        self.assertEqual([r["assay name"] for r in rows], ["A", "B"])
+
+    def test_fractions_get_one_assay_name_each(self):
+        sheet = "sample,spectra,fraction\nA,/d/A_f1.mzML,1\nA,/d/A_f2.raw.gz,2\nB,b.mzML,1\n"
+        rows = self.sdrf(sheet)
+        self.assertEqual([r["assay name"] for r in rows], ["A_f1", "A_f2", "B"])
+        self.assert_rows_unique(rows)
+
+    def test_injections_get_one_assay_name_each(self):
+        rows = self.sdrf("sample,spectra,condition\nA,a1.mzML,ctrl\nA,a2.mzML,\n")
+        self.assertEqual([r["assay name"] for r in rows], ["a1", "a2"])
+        self.assert_rows_unique(rows)
+
+    def test_channels_of_one_file_share_one_assay(self):
+        # TMT: one row per channel, each its own label; source name + assay name + label is already unique
+        sheet = "sample,spectra,label\nS1,plex1.mzML,TMT126\nS2,plex1.mzML,TMT127N\n"
+        rows = self.sdrf(sheet)
+        self.assertEqual([r["source name"] for r in rows], ["S1", "S2"])
+        self.assertEqual([r["assay name"] for r in rows], ["plex1", "plex1"])
+        self.assert_rows_unique(rows)
+
+    def test_fractionated_tmt_keeps_one_assay_per_file(self):
+        rows = self.sdrf(
+            "sample,spectra,label,fraction\n"
+            "A,plex.1.d.tar.gz,TMT126,1\nB,plex.1.d.tar.gz,TMT127N,1\n"
+            "A,plex.2.raw,TMT126,2\nB,plex.2.raw,TMT127N,2\n"
+        )
+        self.assertEqual([row["assay name"] for row in rows], ["plex.1", "plex.1", "plex.2", "plex.2"])
+        self.assert_rows_unique(rows)
+
+    def test_single_sample_name_cannot_shadow_another_run(self):
+        data = ["A,run.1.mzML", "A,run.2.mzML", "run.1,other.mzML"]
+        for order in (data, data[::-1]):
+            rows = self.sdrf("sample,spectra\n" + "\n".join(order) + "\n")
+            self.assertEqual({r["assay name"] for r in rows}, {"run.1", "run.2", "other"})
+
+    def test_identical_sample_assay_and_label_are_rejected(self):
+        with self.assertRaisesRegex(SystemExit, "sample, assay and label"):
+            self.sdrf("sample,spectra,label\nA,p.raw,TMT126\nA,p.raw,TMT126\n")
+
+
 class TestDataFile(unittest.TestCase):
     """comment[data file] is the decompressed run file (what DIA-NN / FragPipe and qpx name the run)."""
 
@@ -212,3 +271,45 @@ class TestReplicate(unittest.TestCase):
         # FragPipe bioreplicate is per LC-MS file
         sheet = "sample,spectra,condition,bioreplicate\nA,a1.mzML,ctrl,1\nA,a2.mzML,ctrl,2\n"
         self.assertEqual(self.replicates(sheet), ["1", "2"])
+
+
+class TestCondition(unittest.TestCase):
+    """factor value[condition]: the samplesheet condition, the SDRF's one experimental factor."""
+
+    def sdrf(self, samplesheet, **params):
+        with tempfile.TemporaryDirectory() as tmp:
+            sheet = Path(tmp) / "s.csv"
+            sheet.write_text(samplesheet)
+            out = Path(tmp) / "out.sdrf.tsv"
+            gs.generate_sdrf(str(sheet), {"organism": "Homo sapiens", **params}, str(out), str(FIXTURES / "test.fasta"))
+            with open(out, newline="") as fh:
+                return list(csv.reader(fh, delimiter="\t"))
+
+    def conditions(self, samplesheet, **params):
+        header, *rows = self.sdrf(samplesheet, **params)
+        self.assertEqual(header.count("factor value[condition]"), 1)
+        column = header.index("factor value[condition]")
+        return [row[column] for row in rows]
+
+    def test_factor_value_is_the_last_column(self):
+        header, *rows = self.sdrf("sample,spectra,condition\nA,a.mzML,ctrl\n")
+        self.assertEqual(header[-1], "factor value[condition]")
+        self.assertTrue(all(len(row) == len(header) for row in rows))
+
+    def test_given_condition_is_written_as_is(self):
+        sheet = "sample,spectra,condition\nA,a.mzML,ctrl\nB,b.mzML,10uM\nC,c.mzML,T\n"
+        self.assertEqual(self.conditions(sheet), ["ctrl", "10uM", "T"])
+
+    def test_blank_condition_is_the_sample_name(self):
+        # parseSamplesheet fills a blank condition with the sample name
+        self.assertEqual(self.conditions("sample,spectra,condition\nA,a.mzML,\nB,b.mzML,trt\n"), ["A", "trt"])
+        self.assertEqual(self.conditions("sample,spectra\nA,a.mzML\nB,b.mzML\n"), ["A", "B"])
+
+    def test_only_diann_inherits_a_condition_from_another_run(self):
+        sheet = "sample,spectra,condition,fraction\nA,a1.mzML,,1\nA,a2.mzML,ctrl,2\n"
+        self.assertEqual(self.conditions(sheet, per_sample_design=True), ["ctrl", "ctrl"])
+        self.assertEqual(self.conditions(sheet), ["A", "ctrl"])
+
+    def test_tmt_keeps_the_condition_for_each_channel(self):
+        sheet = "sample,spectra,label,condition\nA,plex.raw,TMT126,ctrl\nB,plex.raw,TMT127N,trt\nC,plex.raw,TMT127C,\n"
+        self.assertEqual(self.conditions(sheet), ["ctrl", "trt", "C"])

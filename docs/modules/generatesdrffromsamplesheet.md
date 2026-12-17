@@ -6,21 +6,24 @@ Convert a samplesheet CSV to SDRF (Sample and Data Relationship Format) TSV.
 
 GENERATESDRFFROMSAMPLESHEET converts a simple CSV samplesheet into an SDRF-proteomics TSV file using the `generate_sdrf.py` script.
 It takes pipeline parameters as a JSON string to populate SDRF columns including organism, enzyme, modifications, and other experiment-level metadata.
-Used at the entry point of the main workflow when the user provides a samplesheet instead of a pre-built SDRF file.
+The last column, `factor value[condition]`, contains the samplesheet condition.
+When `per_sample_design` is true (DIA-NN), a blank inherits the condition from other rows of the same sample.
+Otherwise, or when the sample has no condition, a blank takes the sample name.
 
 ## Inputs
 
-| Channel     | Type        | Description                                                                                              |
-| ----------- | ----------- | -------------------------------------------------------------------------------------------------------- |
-| samplesheet | path        | Input samplesheet CSV with columns: sample, spectra, condition (and optional label, fraction, replicate) |
-| params_json | val(string) | Pipeline parameters as JSON string containing experiment-level parameters                                |
+| Channel     | Type        | Description                                                                                                          |
+| ----------- | ----------- | -------------------------------------------------------------------------------------------------------------------- |
+| samplesheet | path        | CSV with `sample`, `spectra` and optional `condition`, `label`, `fraction`, `bioreplicate` and `technical_replicate` |
+| params_json | val(string) | Pipeline parameters as JSON string containing experiment-level parameters                                            |
+| database    | path        | Searched FASTA for organism inference when the JSON `organism` value is empty                                        |
 
 ## Outputs
 
-| Channel  | Type | Description                                   |
-| -------- | ---- | --------------------------------------------- |
-| sdrf     | path | Generated SDRF-proteomics file (`*.sdrf.tsv`) |
-| versions | path | Software versions (`versions.yml`)            |
+| Channel         | Type  | Description                                                        |
+| --------------- | ----- | ------------------------------------------------------------------ |
+| sdrf            | path  | Generated SDRF-proteomics file (`*.sdrf.tsv`)                      |
+| versions_python | tuple | Process name, tool name and Python version on the `versions` topic |
 
 ## Parameters
 
@@ -34,8 +37,8 @@ Used at the entry point of the main workflow when the user provides a sampleshee
 
 ## Usage
 
-Used in the main workflow (`workflows/msproteomics.nf`) to generate SDRF files from user-provided samplesheets.
-This enables users to provide a simple CSV format instead of the full SDRF specification.
+`workflows/diann.nf` and `workflows/fragpipe.nf` publish `sdrf/samplesheet.sdrf.tsv`.
+The DIA-NN and FragPipe LFQ qpx exports use the file for run metadata. The TMT export uses the channel annotation.
 
 ## References
 
