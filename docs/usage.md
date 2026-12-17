@@ -56,6 +56,17 @@ In `--mode diann`, `condition` and `bioreplicate` are one value per sample: a va
 A blank `condition` is the sample name; `bioreplicate` is MSstats' `BioReplicate` (the subject a run measures).
 A sample without a `bioreplicate` is its own subject: it gets a number after the largest given `bioreplicate` (the sample's number when no sample gives one).
 Give two samples the same `bioreplicate` only when they measure the same subject (MSstats then treats a `bioreplicate` shared across conditions as a repeated-measures design).
+
+By default, MSstats compares every pair of conditions. Set `--ref_condition A` to compare each other condition with `A`.
+For explicit comparisons, use the samplesheet condition names and separate contrasts with a semicolon, as in `--contrasts 'B-A;C-A'`.
+MSstats uses the longest matching name, so `--contrasts 'WT-1 - KO-1'` compares `WT-1` with `KO-1` even if `WT` is also a condition.
+Use spaces around subtraction if the whole expression is itself a condition name.
+
+You can combine conditions with `+`, `-`, parentheses and numeric weights.
+For conditions `1`, `2` and `3`, `--contrasts '(2+3)/2-1'` compares the average of groups `2` and `3` with group `1`.
+A divisor is always a number. When both operands of `*` are numeric condition names, the first is the weight, so `2*3` means twice group `3`.
+Unknown conditions, malformed expressions and non-finite weights stop the MSstats step.
+
 `--mode fragpipe` takes `.raw`, `.mzML` and Bruker `.d` LC-MS files and stops with an error on anything else (FragPipe 24.0 itself reads no compressed files).
 Each Thermo `.raw` is converted to mzML with ThermoRawFileParser (`FRAGPIPE_RAW_TO_MZML`) before FragPipe runs, in both `--fragpipe_mode` values and the TMT label check: FragPipe never gets a `.raw`, because Thermo RawFileReader (batmass-io under Mono) misreads a staged symlink ("No open raw file", 0 scans). A Bruker `.d` goes to MSFragger as given (it needs the `.d` for ion mobility).
 FragPipe workflows group files like FragPipe's `InputLcmsFile.getGroup()`.

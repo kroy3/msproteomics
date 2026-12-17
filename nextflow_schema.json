@@ -598,7 +598,7 @@
                 "contrasts": {
                     "type": "string",
                     "default": "pairwise",
-                    "description": "Contrast type for MSstats (pairwise or custom matrix).",
+                    "description": "MSstats contrasts: pairwise, or a ';'-separated list of contrasts between conditions, such as 'B-A;C-A' or '(B+C)/2-A'.",
                     "fa_icon": "fas fa-not-equal"
                 },
                 "msstats_threshold": {
