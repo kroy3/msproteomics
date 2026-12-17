@@ -2,8 +2,8 @@
 """
 Generate SDRF-proteomics TSV from a simple CSV samplesheet and experiment-level parameters.
 
-Takes a minimal CSV samplesheet (sample, spectra, condition) plus a JSON string of
-experiment-level parameters and produces a standards-compliant SDRF file.
+The CSV requires sample and spectra. The optional condition supplies the
+experimental factor. Experiment-level parameters are passed as JSON.
 
 SDRF-Proteomics specification:
   https://github.com/bigbio/proteomics-sample-metadata/blob/master/sdrf-proteomics/README.adoc
@@ -79,6 +79,7 @@ SDRF_COLUMNS = [
     "comment[dissociation method]",
     "comment[precursor mass tolerance]",
     "comment[fragment mass tolerance]",
+    "factor value[condition]",
 ]
 MOD_COLUMN = SDRF_COLUMNS.index("comment[modification parameters]")
 
@@ -145,7 +146,7 @@ def given_bioreplicate(row):
         sys.exit(1)
 
 
-def assign_replicates(rows):
+def assign_replicates(rows, per_sample_design=False):
     """
     Set each row's biological replicate (row["_replicate"]).
 
@@ -153,6 +154,9 @@ def assign_replicates(rows):
     other rows give when they give one value; otherwise the sample gets one number for all its blank
     rows (its fractions), counted within its condition after the largest bioreplicate given there.
     A blank condition cell is the condition the sample's other rows give, when they give one.
+
+    For the experimental factor, follow parseSamplesheet. Only DIA-NN shares a condition
+    across a sample's rows. FragPipe fills each blank independently with the sample name.
     """
     sample_conditions = defaultdict(set)
     for row in rows:
@@ -183,6 +187,8 @@ def assign_replicates(rows):
                 numbers[(condition, row["sample"])] = str(counters[condition])
             value = numbers[(condition, row["sample"])]
         row["_replicate"] = value
+        factor = condition_of(row) if per_sample_design else row.get("condition")
+        row["_condition"] = factor or row["sample"]
 
 
 def generate_sdrf(input_csv, params, output_path, database):
@@ -212,7 +218,7 @@ def generate_sdrf(input_csv, params, output_path, database):
         sys.exit(1)
 
     # Biological replicate of each row (samplesheet bioreplicate, else one number per sample)
-    assign_replicates(rows)
+    assign_replicates(rows, per_sample_design=params.get("per_sample_design", False))
     for row in rows:
         row["_technical_replicate"] = technical_replicate(row)
     if any(not (row.get("technical_replicate") or "").strip() for row in rows):
@@ -275,6 +281,7 @@ def generate_sdrf(input_csv, params, output_path, database):
                 map_dissociation(dissociation),                 # comment[dissociation method]
                 precursor_tol,                                  # comment[precursor mass tolerance]
                 fragment_tol,                                   # comment[fragment mass tolerance]
+                row["_condition"],                              # factor value[condition]
             ]
             writer.writerow(sdrf_row)
 

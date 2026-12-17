@@ -60,6 +60,10 @@ Each FragPipe step is published only when the `.workflow` file runs that tool.
 
 ### Samplesheet SDRF
 
+The last column, `factor value[condition]`, records the experimental condition for each row.
+DIA-NN uses the condition supplied on any row of the sample, falling back to the sample name if all rows are blank.
+FragPipe uses the sample name for each blank condition.
+
 In both modes, `comment[technical replicate]` records the samplesheet's `technical_replicate` for each row and defaults to `1` for each blank or missing value.
 This setting applies only to the samplesheet SDRF. FragPipe generates its separate `fragpipe/sdrf.tsv` from its manifest.
 
@@ -67,7 +71,7 @@ This setting applies only to the samplesheet SDRF. FragPipe generates its separa
 <summary>Output files</summary>
 
 - `sdrf/`
-  - `<samplesheet>.sdrf.tsv`: the input samplesheet converted to SDRF, with the organism from `--organism`, the iProteome entry or the searched FASTA.
+  - `samplesheet.sdrf.tsv` contains the samplesheet metadata and the organism from `--organism`, the iProteome entry or the searched FASTA.
 
 </details>
 
@@ -83,9 +87,11 @@ This setting applies only to the samplesheet SDRF. FragPipe generates its separa
 
 </details>
 
-[qpx](https://github.com/bigbio/qpx) 1.1.5 (`qpxc convert diann|fragpipe`; DIA-NN through bigbio's `qpx/diann` module) writes the QPX Parquet dataset, and `bin/qpx_export.py` / `bin/tmt_to_anndata.py` build the [MuData](https://mudata.readthedocs.io/) and [AnnData](https://anndata.readthedocs.io/) files from it.
-Observations are runs (DIA-NN, FragPipe LFQ; fractions of one experiment are merged after an identity check) or TMT samples, with the SDRF and annotation columns as `obs` metadata.
-The `.h5mu` holds the `precursors` and `proteins` modalities; the `.h5ad` is the `proteins` modality.
+For DIA-NN and FragPipe LFQ, [qpx](https://github.com/bigbio/qpx) 1.1.5 writes the QPX Parquet dataset. `bin/qpx_export.py` builds the [MuData](https://mudata.readthedocs.io/) and [AnnData](https://anndata.readthedocs.io/) files.
+The `.h5mu` holds the `precursors` and `proteins` modalities. The `.h5ad` contains the proteins.
+Each modality records the samplesheet condition in `obs["factor_condition"]` (`sdrf_factor_condition` if that name already exists).
+Observations represent runs. For fractionated FragPipe LFQ experiments, the export merges fractions after checking that their protein intensities agree.
+TMT exports use `bin/tmt_to_anndata.py` to read the TMT-Integrator abundance reports and take each sample's `condition` from the channel annotation.
 DIA-NN: `proteins.X` = `PG.MaxLFQ` (pg_matrix), `precursors.X` = `Precursor.Normalised`, with `PG.Quantity` / `Precursor.Quantity` in `layers['raw']`.
 FragPipe: `proteins.X` = `<experiment> MaxLFQ Intensity`, `precursors.X` = `<experiment> Intensity` of combined_ion.tsv.
 Missing values are NaN, never 0, in a dense float32 matrix; `uns` records the quantity source and the missing-value convention, and `*.summary.tsv` the counts.

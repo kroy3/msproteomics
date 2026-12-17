@@ -25,7 +25,7 @@ Only `sample` and `spectra` are required.
 | --------------------- | ----------------------------------------------------------------------------------------------------------- | -------- |
 | `sample`              | Sample identifier; for TMT rows, the channel's sample name (`NA` excludes the channel)                      | Yes      |
 | `spectra`             | Path or URI to a .raw, .mzML or .dia file or a Bruker .d directory, optionally .gz/.tar/.tar.gz/.zip        | Yes      |
-| `condition`           | Experimental condition; fills the TMT annotation and MSstats condition fields (defaults to the sample name) | No       |
+| `condition`           | Experimental condition recorded in the samplesheet SDRF, TMT annotation and the MSstats experimental design | No       |
 | `label`               | Isobaric label channel (e.g., TMT126, TMT127N); leave empty for LFQ/DIA                                     | No       |
 | `fraction`            | Fraction number for fractionated experiments; leave empty for single-shot                                   | No       |
 | `experiment`          | FragPipe experiment name (the "Experiment" column of the FragPipe manifest)                                 | No       |
@@ -53,7 +53,8 @@ This column does not affect run IDs, fraction numbers, FragPipe groups or the MS
 
 Compressed spectra and `.dia` files are for `--mode diann` only.
 In `--mode diann`, `condition` and `bioreplicate` are one value per sample: a value given on any of a sample's rows applies to all of them, and two different values stop the run before any file is converted.
-A blank `condition` is the sample name; `bioreplicate` is MSstats' `BioReplicate` (the subject a run measures).
+The SDRF records `condition` as `factor value[condition]`. DIA-NN uses the sample name if all its condition cells are blank. FragPipe uses the sample name for each blank cell independently.
+In DIA-NN, `bioreplicate` is MSstats' `BioReplicate` (the subject a run measures).
 A sample without a `bioreplicate` is its own subject: it gets a number after the largest given `bioreplicate` (the sample's number when no sample gives one).
 Give two samples the same `bioreplicate` only when they measure the same subject (MSstats then treats a `bioreplicate` shared across conditions as a repeated-measures design).
 
