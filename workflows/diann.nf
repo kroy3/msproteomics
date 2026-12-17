@@ -45,7 +45,7 @@ workflow MSPROTEOMICS_DIANN {
 
     GENERATESDRFFROMSAMPLESHEET(
         channel.fromPath(params.input, checkIfExists: true),
-        generateSdrfBookkeeping(params, resolveOrganism(proteome, params)),
+        generateSdrfBookkeeping(params, resolveOrganism(proteome, params), [:]),
         file(database, glob: false, checkIfExists: true)
     )
 

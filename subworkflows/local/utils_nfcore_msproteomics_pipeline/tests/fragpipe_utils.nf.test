@@ -11,6 +11,25 @@ nextflow_function {
     tag "fragpipe_utils"
     tag "stub"
 
+    // the bookkeeping SDRF's acquisition method of each file: DDA and DDA+ are DDA data, every other FragPipe type is DIA
+    test("sdrfAcquisitionMethods - FragPipe data types map to DDA or DIA by file name") {
+        function "sdrfAcquisitionMethods"
+        when {
+            function {
+                """
+                def types = ['DDA', 'DDA+', 'DIA', 'DIA-Quant', 'DIA-Lib', 'GPF-DIA']
+                input[0] = types.withIndex().collect { type, i -> [[data_type: type], file("/data/run\${i}.mzML")] }
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result == ['run0.mzML': 'DDA', 'run1.mzML': 'DDA', 'run2.mzML': 'DIA', 'run3.mzML': 'DIA', 'run4.mzML': 'DIA', 'run5.mzML': 'DIA'] }
+            )
+        }
+    }
+
     // InputLcmsFile.guessDataType (InputLcmsFile.java:86-101) reads FragPipe's whole absolute path, not only the file name
     test("guessFragpipeDataType - a file under a DIA directory is DIA") {
         function "guessFragpipeDataType"

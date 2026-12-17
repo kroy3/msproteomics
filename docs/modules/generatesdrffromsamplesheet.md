@@ -15,7 +15,7 @@ Otherwise, or when the sample has no condition, a blank takes the sample name.
 | Channel     | Type        | Description                                                                                                          |
 | ----------- | ----------- | -------------------------------------------------------------------------------------------------------------------- |
 | samplesheet | path        | CSV with `sample`, `spectra` and optional `condition`, `label`, `fraction`, `bioreplicate` and `technical_replicate` |
-| params_json | val(string) | Pipeline parameters as JSON string containing experiment-level parameters                                            |
+| params_json | val(string) | JSON with experiment settings and optional `acquisition_by_file` methods keyed by the original filename              |
 | database    | path        | Searched FASTA for organism inference when the JSON `organism` value is empty                                        |
 
 ## Outputs

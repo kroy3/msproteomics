@@ -18,7 +18,7 @@ input:
       pattern: "*.csv"
   - params_json:
       type: string
-      description: JSON string containing experiment-level parameters (organism, enzyme, modifications, etc.); an empty organism is guessed from the database
+      description: JSON with experiment settings and optional acquisition_by_file methods keyed by input filename. A blank organism is guessed from the database.
   - database:
       type: file
       description: Searched protein FASTA; its most frequent UniProt OS= is the organism when params_json gives none (FragPipe SDRFtable rule)
