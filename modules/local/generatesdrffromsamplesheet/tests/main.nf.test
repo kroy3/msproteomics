@@ -33,7 +33,7 @@ nextflow_process {
         }
     }
 
-    // --params is one shell word whatever the JSON holds: a single quote in a value reaches generate_sdrf.py unchanged
+    // A single quote in the JSON stream reaches generate_sdrf.py unchanged.
     test("generate_sdrf_from_samplesheet - JSON value with a single quote") {
         tag "integration"
 
@@ -56,6 +56,32 @@ nextflow_process {
                 { assert path(process.out.sdrf[0]).text.contains("O'Brien's Orbitrap") },
                 { assert snapshot(process.out).match() }
             )
+        }
+    }
+
+    test("generate_sdrf_from_samplesheet - mixed acquisition metadata reaches the original files") {
+        tag "integration"
+        when {
+            process {
+                """
+                def sheet = file("\${workDir}/runs.csv")
+                sheet.text = "sample,spectra\\nA,/data/a.raw\\nB,/data/b.d\\n"
+                input[0] = sheet
+                input[1] = '{"organism":"Homo sapiens","acquisition_method":"DDA","acquisition_by_file":{"a.raw":"DDA","b.d":"DIA"}}'
+                input[2] = file("\${projectDir}/tests/fixtures/iproteomes/organisms.fasta")
+                """
+            }
+        }
+        then {
+            assert process.success
+            def lines = path(process.out.sdrf[0]).text.readLines().collect { it.split('\t', -1).toList() }
+            def name = lines[0].indexOf('comment[data file]')
+            def method = lines[0].indexOf('comment[proteomics data acquisition method]')
+            assert name >= 0 && method >= 0
+            assert lines.drop(1).collectEntries { row -> [row[name], row[method]] } == [
+                'a.raw': 'NT=Data-dependent acquisition;AC=PRIDE:0000627',
+                'b.d': 'NT=Data-independent acquisition;AC=PRIDE:0000450'
+            ]
         }
     }
 }

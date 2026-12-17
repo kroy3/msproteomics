@@ -123,6 +123,24 @@ def assert_no_zero_and_nan_float32(path):
 
 
 class TestDiann:
+    def test_samplesheet_conditions_reach_both_modalities(self, tmp_path):
+        case = tmp_path / "input"
+        shutil.copytree(DATA / "diann_multi", case)
+        sheet = case / "samplesheet.csv"
+        sheet.write_text("sample,spectra,condition\nS1,S1.raw,control\nS2,S2.raw,10uM\nS3,S3.raw,T\n")
+        subprocess.run([
+            sys.executable, REPO / "bin/generate_sdrf.py", "--input", sheet, "--output", case / "sdrf.tsv",
+            "--params", '{"organism":"Homo sapiens","acquisition_method":"DIA","per_sample_design":true}',
+            "--database", REPO / "tests/fixtures/iproteomes/test.fasta",
+        ], check=True)
+        folder = qpxc_convert("diann", case, tmp_path / "qpx")
+        result = export("diann", case, folder, tmp_path)
+        assert result.returncode == 0, result.stderr
+        proteins = ad.read_h5ad(tmp_path / f"{PREFIX}.proteins.h5ad")
+        mdata = mu.read_h5mu(tmp_path / f"{PREFIX}.h5mu")
+        for modality in (proteins, mdata.mod["proteins"], mdata.mod["precursors"]):
+            assert modality.obs["factor_condition"].to_dict() == {"S1": "control", "S2": "10uM", "S3": "T"}
+
     def test_multi_run_x_is_pg_matrix_and_raw_is_pg_quantity(self, converted, tmp_path):
         case = DATA / "diann_multi"
         result = export("diann", case, converted("diann", "diann_multi"), tmp_path)

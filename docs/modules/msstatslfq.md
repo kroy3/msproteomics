@@ -10,39 +10,50 @@ This module fits at the end of the DIA pipeline for downstream statistical analy
 
 ## Inputs
 
-| Channel           | Type | Description                                          |
-| ----------------- | ---- | ---------------------------------------------------- |
-| msstats_csv_input | path | MSstats-formatted CSV input file (`out_msstats.csv`) |
+| Channel                 | Type | Description                                           |
+| ----------------------- | ---- | ----------------------------------------------------- |
+| msstats_csv_input       | path | MSstats-formatted CSV from the DIA analysis           |
+| contrasts               | val  | Pairwise comparisons or an explicit list of contrasts |
+| ref_condition           | val  | Reference condition, or an empty string if unset      |
+| remove_one_feat_prot    | val  | Whether to remove proteins with one feature           |
+| remove_few_measurements | val  | Whether to remove features with few measurements      |
+| feature_subset_protein  | val  | Features used for protein quantification              |
+| quant_summary_method    | val  | Protein summarization method                          |
+| threshold               | val  | Adjusted p-value threshold                            |
 
 ## Outputs
 
 | Channel     | Type | Description                                                                           |
 | ----------- | ---- | ------------------------------------------------------------------------------------- |
+| pdf         | path | Optional MSstats plots (`*.pdf`)                                                      |
 | msstats_csv | path | MSstats result CSV files (`*.csv`)                                                    |
-| log         | path | Log file (`*.log`)                                                                    |
+| log         | path | Log file (`msstats.log`)                                                              |
 | versions    | path | Software versions file (`versions.yml`) with r-base and bioconductor-msstats versions |
 
 ## Parameters
 
-| Parameter                                | Default | Description                                            |
-| ---------------------------------------- | ------- | ------------------------------------------------------ |
-| ext.args                                 | ''      | Passed as last positional argument to `msstats_plfq.R` |
-| params.contrasts                         | -       | Contrast definitions for statistical testing           |
-| params.ref_condition                     | -       | Reference condition for contrasts                      |
-| params.msstats_remove_one_feat_prot      | -       | Remove single-feature proteins                         |
-| params.msstatslfq_removeFewMeasurements  | -       | Remove features with few measurements                  |
-| params.msstatslfq_feature_subset_protein | -       | Feature subset for protein quantification              |
-| params.msstatslfq_quant_summary_method   | -       | Quantification summary method                          |
-| params.msstats_threshold                 | -       | Significance threshold                                 |
+| Parameter                                | Default    | Description                                                        |
+| ---------------------------------------- | ---------- | ------------------------------------------------------------------ |
+| ext.args                                 | ''         | Passed as last positional argument to `msstats_plfq.R`             |
+| params.contrasts                         | `pairwise` | Contrast definitions for statistical testing                       |
+| params.ref_condition                     | -          | Reference condition for contrasts                                  |
+| params.msstats_remove_one_feat_prot      | `true`     | Remove single-feature proteins                                     |
+| params.msstatslfq_removeFewMeasurements  | `true`     | Remove features with few measurements                              |
+| params.msstatslfq_feature_subset_protein | `top3`     | MSstats `featureSubset`: `all`, `top3`, `topN` or `highQuality`    |
+| params.msstatslfq_quant_summary_method   | `TMP`      | MSstats `summaryMethod`: `TMP` (Tukey's median polish) or `linear` |
+| params.msstats_threshold                 | `0.05`     | Significance threshold                                             |
+
+With `topN`, the pipeline uses the MSstats default of three features (`n_top_feature = 3`), so `topN` and `top3` select the same features.
+With `highQuality`, MSstats flags uninformative features and outliers. The pipeline keeps them in run-level summarization because it leaves `remove_uninformative_feature_outlier` at its default of `FALSE`.
 
 ## Container
 
-`biocontainers/bioconductor-msstats:4.14.0--r44he5774e6_0`
+`quay.io/biocontainers/bioconductor-msstats:4.14.0--r44he5774e6_0`
 
 ## Usage
 
-Used in the main `msproteomics.nf` workflow (`workflows/msproteomics.nf`) for statistical downstream analysis of DIA label-free quantification results.
-PDF plot outputs are noted as unstable.
+In `--mode diann`, `workflows/diann.nf` calls this module as `MSSTATS` unless `--skip_post_msstats` is set.
+The workflow supplies the CSV from `DIA_PROTEOMICS_ANALYSIS.out.msstats_in` and passes the seven pipeline parameters above as values.
 
 ## References
 

@@ -2,8 +2,8 @@
 """
 Generate SDRF-proteomics TSV from a simple CSV samplesheet and experiment-level parameters.
 
-Takes a minimal CSV samplesheet (sample, spectra, condition) plus a JSON string of
-experiment-level parameters and produces a standards-compliant SDRF file.
+The CSV requires sample and spectra. The optional condition supplies the
+experimental factor. Experiment-level parameters are passed as JSON.
 
 SDRF-Proteomics specification:
   https://github.com/bigbio/proteomics-sample-metadata/blob/master/sdrf-proteomics/README.adoc
@@ -17,7 +17,7 @@ import json
 import os
 import re
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -52,9 +52,10 @@ DISSOCIATION_ONTOLOGY = {
     "EThcD": "NT=EThcD;AC=MS:1002631",
 }
 
+# The SDRF-Proteomics ms-proteomics template requires descendants of PRIDE:0000659.
 ACQUISITION_METHOD = {
-    "DIA": "NT=Data-independent acquisition;AC=MS:1003215",
-    "DDA": "NT=Data-dependent acquisition;AC=MS:1003214",
+    "DIA": "NT=Data-independent acquisition;AC=PRIDE:0000450",
+    "DDA": "NT=Data-dependent acquisition;AC=PRIDE:0000627",
 }
 
 # SDRF column order
@@ -79,6 +80,7 @@ SDRF_COLUMNS = [
     "comment[dissociation method]",
     "comment[precursor mass tolerance]",
     "comment[fragment mass tolerance]",
+    "factor value[condition]",
 ]
 MOD_COLUMN = SDRF_COLUMNS.index("comment[modification parameters]")
 
@@ -98,7 +100,7 @@ def map_dissociation(method):
 
 
 def map_acquisition(method):
-    """Map acquisition method to MS ontology string."""
+    """Map acquisition method to the SDRF-Proteomics PRIDE term."""
     if method in ACQUISITION_METHOD:
         return ACQUISITION_METHOD[method]
     return f"NT={method}"
@@ -123,6 +125,16 @@ def format_modifications(mod_string, mod_type):
     return [f"NT={m};MT={mod_type}" for m in mods] or [""]
 
 
+def technical_replicate(row):
+    """Keep each injection's explicit number. Missing or blank cells always give 1."""
+    value = (row.get("technical_replicate") or "").strip()
+    if not value:
+        return "1"
+    if not re.fullmatch(r"[0-9]+", value) or int(value) < 1:
+        sys.exit(f"ERROR: technical_replicate must be a positive integer, got '{value}' for {row['spectra']}")
+    return str(int(value))
+
+
 def given_bioreplicate(row):
     """The row's samplesheet bioreplicate as an integer string, or None when the cell is blank or absent."""
     cell = (row.get("bioreplicate") or "").strip()
@@ -135,21 +147,7 @@ def given_bioreplicate(row):
         sys.exit(1)
 
 
-def assign_technical_replicates(rows):
-    """
-    Set each row's technical replicate (row["_technical_replicate"]).
-
-    Rows of one sample with the same fraction and label are repeated injections of one prepared
-    sample: they are numbered 1, 2, ... in samplesheet order. Any other row is technical replicate 1.
-    """
-    seen = defaultdict(int)
-    for row in rows:
-        key = (row["sample"], (row.get("fraction") or "").strip() or "1", row.get("label", ""))
-        seen[key] += 1
-        row["_technical_replicate"] = str(seen[key])
-
-
-def assign_replicates(rows):
+def assign_replicates(rows, per_sample_design=False):
     """
     Set each row's biological replicate (row["_replicate"]).
 
@@ -157,6 +155,9 @@ def assign_replicates(rows):
     other rows give when they give one value; otherwise the sample gets one number for all its blank
     rows (its fractions), counted within its condition after the largest bioreplicate given there.
     A blank condition cell is the condition the sample's other rows give, when they give one.
+
+    For the experimental factor, follow parseSamplesheet. Only DIA-NN shares a condition
+    across a sample's rows. FragPipe fills each blank independently with the sample name.
     """
     sample_conditions = defaultdict(set)
     for row in rows:
@@ -187,6 +188,32 @@ def assign_replicates(rows):
                 numbers[(condition, row["sample"])] = str(counters[condition])
             value = numbers[(condition, row["sample"])]
         row["_replicate"] = value
+        factor = condition_of(row) if per_sample_design else row.get("condition")
+        row["_condition"] = factor or row["sample"]
+
+
+def assay_names(rows):
+    """One assay per input file, shared by all channels of a multiplexed run.
+
+    The pipeline checks file stems for uniqueness. Reserve those names first so
+    an unrelated single-file sample cannot take a different run's identifier.
+    """
+    stems = [os.path.splitext(ARCHIVE_SUFFIX.sub("", os.path.basename(row["spectra"])))[0] for row in rows]
+    by_run = Counter(stems)
+    by_sample = Counter(row["sample"] for row in rows)
+    names = []
+    seen = set()
+    for row, stem in zip(rows, stems):
+        sample = row["sample"]
+        # Keep the original name when sample and file correspond one-to-one.
+        assay = sample if by_run[stem] == by_sample[sample] == 1 and sample not in by_run else stem
+        label = row.get("label") or ""
+        key = (sample, assay, label)
+        if key in seen:
+            sys.exit(f"ERROR: Repeated SDRF sample, assay and label for {sample}, {row['spectra']}, {label}")
+        seen.add(key)
+        names.append(assay)
+    return names
 
 
 def generate_sdrf(input_csv, params, output_path, database):
@@ -216,9 +243,12 @@ def generate_sdrf(input_csv, params, output_path, database):
         sys.exit(1)
 
     # Biological replicate of each row (samplesheet bioreplicate, else one number per sample)
-    assign_replicates(rows)
-    # Technical replicate of each row (repeated injections of one sample, fraction and label)
-    assign_technical_replicates(rows)
+    assign_replicates(rows, per_sample_design=params.get("per_sample_design", False))
+    for row in rows:
+        row["_technical_replicate"] = technical_replicate(row)
+    if any(not (row.get("technical_replicate") or "").strip() for row in rows):
+        print("WARNING: Missing technical_replicate values default to 1 in the SDRF. "
+              "Specify the injection numbers explicitly for repeated measurements.", file=sys.stderr)
 
     # Extract experiment params
     # --organism / iProteome organism, else FragPipe's guess from the searched FASTA's OS= headers
@@ -228,6 +258,8 @@ def generate_sdrf(input_csv, params, output_path, database):
     variable_mods = params.get("variable_mods", "")
     instrument = params.get("instrument", "")
     acquisition = params.get("acquisition_method", "DDA")
+    # --mode fragpipe: each file's method from its FragPipe data type (a DIA file of a FragPipe run is DIA)
+    acquisition_by_file = params.get("acquisition_by_file") or {}
     precursor_tol = params.get("precursor_mass_tolerance", "20 ppm")
     fragment_tol = params.get("fragment_mass_tolerance", "20 ppm")
     dissociation = params.get("dissociation_method", "HCD")
@@ -236,12 +268,14 @@ def generate_sdrf(input_csv, params, output_path, database):
     mod_cells = format_modifications(fixed_mods, "fixed") + format_modifications(variable_mods, "variable")
     header = SDRF_COLUMNS[:MOD_COLUMN] + ["comment[modification parameters]"] * len(mod_cells) + SDRF_COLUMNS[MOD_COLUMN + 1:]
 
+    assays = assay_names(rows)
+
     # Write SDRF
     with open(output_path, "w", newline="") as f:
         writer = csv.writer(f, delimiter="\t")
         writer.writerow(header)
 
-        for row in rows:
+        for row, assay_name in zip(rows, assays):
             sample = row["sample"]
             filepath = row["spectra"]
             label = row.get("label", "")
@@ -262,7 +296,7 @@ def generate_sdrf(input_csv, params, output_path, database):
                 "not available",                                # characteristics[disease]
                 "not applicable",                               # characteristics[cell type]
                 replicate,                                      # characteristics[biological replicate]
-                sample,                                         # assay name
+                assay_name,                                     # assay name
                 "proteomic profiling by mass spectrometry",     # technology type
                 label_str,                                      # comment[label]
                 ARCHIVE_SUFFIX.sub("", os.path.basename(filepath)),  # comment[data file]
@@ -272,10 +306,11 @@ def generate_sdrf(input_csv, params, output_path, database):
                 map_enzyme(enzyme),                             # comment[cleavage agent details]
                 instrument or "NT=mass spectrometer;AC=MS:1000031",  # comment[instrument]
                 *mod_cells,                                     # comment[modification parameters] (each)
-                map_acquisition(acquisition),                   # comment[proteomics data acquisition method]
+                map_acquisition(acquisition_by_file.get(os.path.basename(filepath), acquisition)),  # comment[proteomics data acquisition method]
                 map_dissociation(dissociation),                 # comment[dissociation method]
                 precursor_tol,                                  # comment[precursor mass tolerance]
                 fragment_tol,                                   # comment[fragment mass tolerance]
+                row["_condition"],                              # factor value[condition]
             ]
             writer.writerow(sdrf_row)
 
@@ -290,7 +325,7 @@ def main():
         "--input", required=True, help="Path to input CSV samplesheet"
     )
     parser.add_argument(
-        "--params", required=True, help="JSON string of experiment-level parameters"
+        "--params", required=True, help="JSON parameters, or '-' to read JSON from standard input"
     )
     parser.add_argument(
         "--output", required=True, help="Path to output SDRF TSV file"
@@ -300,7 +335,7 @@ def main():
     )
     args = parser.parse_args()
 
-    params = json.loads(args.params)
+    params = json.load(sys.stdin) if args.params == "-" else json.loads(args.params)
     generate_sdrf(args.input, params, args.output, args.database)
 
 

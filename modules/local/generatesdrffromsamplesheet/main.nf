@@ -3,15 +3,13 @@
  *
  * Input:
  *   - samplesheet: the pipeline's CSV samplesheet
- *   - params_json: experiment-level values (generateSdrfBookkeeping), passed as one shell word
+ *   - params_json: experiment settings and optional per-file acquisition methods (generateSdrfBookkeeping)
  *   - database: searched FASTA (organism guess when the organism is empty)
  *
  * Output:
  *   - sdrf: samplesheet.sdrf.tsv
  *   - versions_python: Python version (topic: versions)
  */
-include { shellQuote } from '../../../subworkflows/local/utils_nfcore_msproteomics_pipeline/fragpipe_utils_b'
-
 process GENERATESDRFFROMSAMPLESHEET {
     tag "generate_sdrf"
     label 'process_single'
@@ -35,13 +33,16 @@ process GENERATESDRFFROMSAMPLESHEET {
 
     script:
     def args = task.ext.args ?: ''
+    // The per-file map can exceed the OS argument limit. A quoted here-document keeps filenames literal.
     """
     generate_sdrf.py \\
         --input ${samplesheet} \\
-        --params ${shellQuote(params_json)} \\
+        --params - \\
         --output samplesheet.sdrf.tsv \\
         --database ${database} \\
-        ${args}
+        ${args} <<'SDRF_PARAMS'
+    ${params_json}
+    SDRF_PARAMS
     """
 
     stub:

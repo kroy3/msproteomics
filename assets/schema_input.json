@@ -22,7 +22,7 @@
             },
             "condition": {
                 "type": "string",
-                "errorMessage": "Condition must be a string; it only fills the TMT annotation / MSstats condition fields and does not drive grouping",
+                "errorMessage": "Condition must be a string for the samplesheet SDRF, TMT annotation and MSstats design",
                 "meta": ["condition"]
             },
             "label": {
@@ -47,6 +47,13 @@
                 "meta": ["bioreplicate"],
                 "description": "FragPipe bioreplicate (InputLcmsFile.replicate, an Integer). When set, the group is <experiment>_<bioreplicate>, or exp_<bioreplicate> when experiment is blank. In --mode diann, the MSstats BioReplicate, one per sample; a sample left blank gets a number after the largest given value.",
                 "errorMessage": "Bioreplicate must be an integer"
+            },
+            "technical_replicate": {
+                "type": "integer",
+                "minimum": 1,
+                "meta": ["technical_replicate"],
+                "description": "Technical replicate number for this measurement in the samplesheet SDRF. A missing or blank value gives 1.",
+                "errorMessage": "technical_replicate must be a positive integer"
             },
             "data_type": {
                 "type": "string",
