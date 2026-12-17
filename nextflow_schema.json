@@ -19,7 +19,7 @@
                     "schema": "assets/schema_input.json",
                     "mimetype": "text/csv",
                     "pattern": "^\\S+\\.csv$",
-                    "description": "Path to comma-separated samplesheet CSV with columns: sample, spectra (optional: condition, label, fraction, experiment, bioreplicate).",
+                    "description": "Path to a CSV samplesheet with sample and spectra. Optional columns include condition, label, fraction, experiment, bioreplicate, technical_replicate and data_type.",
                     "help_text": "Provide a simple CSV samplesheet with per-sample data. Experiment-level parameters (enzyme, modifications, mass tolerances) are set in nextflow.config. See [usage docs](https://nf-co.re/msproteomics/usage#input) for format details.",
                     "fa_icon": "fas fa-file-csv"
                 },
@@ -598,7 +598,7 @@
                 "contrasts": {
                     "type": "string",
                     "default": "pairwise",
-                    "description": "Contrast type for MSstats (pairwise or custom matrix).",
+                    "description": "MSstats contrasts: pairwise, or a ';'-separated list of contrasts between conditions, such as 'B-A;C-A' or '(B+C)/2-A'.",
                     "fa_icon": "fas fa-not-equal"
                 },
                 "msstats_threshold": {
@@ -623,14 +623,17 @@
                 "msstatslfq_feature_subset_protein": {
                     "type": "string",
                     "default": "top3",
-                    "description": "Feature subset method for protein quantification in MSstatsLFQ.",
+                    "description": "MSstats dataProcess featureSubset: the features summarised per protein (all, top3, topN or highQuality).",
+                    "help_text": "Choose all to use all features. Both top3 and topN select the three features with the highest average log intensity across runs because the pipeline uses the MSstats default of n_top_feature = 3. With highQuality, MSstats flags uninformative features and outliers and retains them for run-level summarization.",
+                    "enum": ["all", "top3", "topN", "highQuality"],
                     "fa_icon": "fas fa-sort-amount-down",
                     "hidden": true
                 },
                 "msstatslfq_quant_summary_method": {
                     "type": "string",
                     "default": "TMP",
-                    "description": "Quantification summary method for MSstatsLFQ (TMP or MedianPolish).",
+                    "description": "MSstats dataProcess summaryMethod: TMP (Tukey's median polish) or linear (linear mixed model).",
+                    "enum": ["TMP", "linear"],
                     "fa_icon": "fas fa-sigma",
                     "hidden": true
                 }

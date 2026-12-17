@@ -2,8 +2,8 @@
 """
 Generate SDRF-proteomics TSV from a simple CSV samplesheet and experiment-level parameters.
 
-Takes a minimal CSV samplesheet (sample, spectra, condition) plus a JSON string of
-experiment-level parameters and produces a standards-compliant SDRF file.
+The CSV requires sample and spectra. The optional condition supplies the
+experimental factor. Experiment-level parameters are passed as JSON.
 
 SDRF-Proteomics specification:
   https://github.com/bigbio/proteomics-sample-metadata/blob/master/sdrf-proteomics/README.adoc
@@ -79,6 +79,7 @@ SDRF_COLUMNS = [
     "comment[dissociation method]",
     "comment[precursor mass tolerance]",
     "comment[fragment mass tolerance]",
+    "factor value[condition]",
 ]
 MOD_COLUMN = SDRF_COLUMNS.index("comment[modification parameters]")
 
@@ -123,6 +124,16 @@ def format_modifications(mod_string, mod_type):
     return [f"NT={m};MT={mod_type}" for m in mods] or [""]
 
 
+def technical_replicate(row):
+    """Keep each injection's explicit number. Missing or blank cells always give 1."""
+    value = (row.get("technical_replicate") or "").strip()
+    if not value:
+        return "1"
+    if not re.fullmatch(r"[0-9]+", value) or int(value) < 1:
+        sys.exit(f"ERROR: technical_replicate must be a positive integer, got '{value}' for {row['spectra']}")
+    return str(int(value))
+
+
 def given_bioreplicate(row):
     """The row's samplesheet bioreplicate as an integer string, or None when the cell is blank or absent."""
     cell = (row.get("bioreplicate") or "").strip()
@@ -135,7 +146,7 @@ def given_bioreplicate(row):
         sys.exit(1)
 
 
-def assign_replicates(rows):
+def assign_replicates(rows, per_sample_design=False):
     """
     Set each row's biological replicate (row["_replicate"]).
 
@@ -143,6 +154,9 @@ def assign_replicates(rows):
     other rows give when they give one value; otherwise the sample gets one number for all its blank
     rows (its fractions), counted within its condition after the largest bioreplicate given there.
     A blank condition cell is the condition the sample's other rows give, when they give one.
+
+    For the experimental factor, follow parseSamplesheet. Only DIA-NN shares a condition
+    across a sample's rows. FragPipe fills each blank independently with the sample name.
     """
     sample_conditions = defaultdict(set)
     for row in rows:
@@ -173,6 +187,8 @@ def assign_replicates(rows):
                 numbers[(condition, row["sample"])] = str(counters[condition])
             value = numbers[(condition, row["sample"])]
         row["_replicate"] = value
+        factor = condition_of(row) if per_sample_design else row.get("condition")
+        row["_condition"] = factor or row["sample"]
 
 
 def assay_names(rows):
@@ -223,7 +239,12 @@ def generate_sdrf(input_csv, params, output_path, database):
         sys.exit(1)
 
     # Biological replicate of each row (samplesheet bioreplicate, else one number per sample)
-    assign_replicates(rows)
+    assign_replicates(rows, per_sample_design=params.get("per_sample_design", False))
+    for row in rows:
+        row["_technical_replicate"] = technical_replicate(row)
+    if any(not (row.get("technical_replicate") or "").strip() for row in rows):
+        print("WARNING: Missing technical_replicate values default to 1 in the SDRF. "
+              "Specify the injection numbers explicitly for repeated measurements.", file=sys.stderr)
 
     # Extract experiment params
     # --organism / iProteome organism, else FragPipe's guess from the searched FASTA's OS= headers
@@ -272,7 +293,7 @@ def generate_sdrf(input_csv, params, output_path, database):
                 label_str,                                      # comment[label]
                 ARCHIVE_SUFFIX.sub("", os.path.basename(filepath)),  # comment[data file]
                 filepath,                                       # comment[file uri]
-                "1",                                            # comment[technical replicate]
+                row["_technical_replicate"],                    # comment[technical replicate]
                 fraction,                                       # comment[fraction identifier]
                 map_enzyme(enzyme),                             # comment[cleavage agent details]
                 instrument or "NT=mass spectrometer;AC=MS:1000031",  # comment[instrument]
@@ -281,6 +302,7 @@ def generate_sdrf(input_csv, params, output_path, database):
                 map_dissociation(dissociation),                 # comment[dissociation method]
                 precursor_tol,                                  # comment[precursor mass tolerance]
                 fragment_tol,                                   # comment[fragment mass tolerance]
+                row["_condition"],                              # factor value[condition]
             ]
             writer.writerow(sdrf_row)
 

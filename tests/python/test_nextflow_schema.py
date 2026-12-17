@@ -1,4 +1,5 @@
-"""Tests for nextflow_schema.json: --fixed_mods / --variable_mods are comma-separated lists."""
+"""Tests for nextflow_schema.json: --fixed_mods / --variable_mods are comma-separated lists; the MSstats options take
+the values MSstats accepts."""
 
 import json
 import re
@@ -35,6 +36,23 @@ class TestModificationParameters(unittest.TestCase):
 
     def test_defaults_pass_the_pattern(self):
         self.assertIsNotNone(re.search(parameter("variable_mods")["pattern"], parameter("variable_mods")["default"]))
+
+
+class TestMsstatsParameters(unittest.TestCase):
+    """MSSTATS passes these to MSstats dataProcess, which accepts only these values (MSstats 4.14,
+    the bioconductor-msstats container: checkmate::assertChoice in R/utils_checks.R and R/utils_feature_selection.R).
+    Validation stops a run with any other value at launch instead of in MSSTATS, after DIA-NN."""
+
+    def test_summary_method_is_tmp_or_linear(self):
+        entry = parameter("msstatslfq_quant_summary_method")
+        self.assertEqual(entry["enum"], ["TMP", "linear"])
+        self.assertIn(entry["default"], entry["enum"])
+        self.assertNotIn("MedianPolish", entry["description"])
+
+    def test_feature_subset_is_one_msstats_accepts(self):
+        entry = parameter("msstatslfq_feature_subset_protein")
+        self.assertEqual(entry["enum"], ["all", "top3", "topN", "highQuality"])
+        self.assertIn(entry["default"], entry["enum"])
 
 
 if __name__ == "__main__":

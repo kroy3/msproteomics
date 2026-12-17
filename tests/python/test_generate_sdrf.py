@@ -224,3 +224,45 @@ class TestReplicate(unittest.TestCase):
         # FragPipe bioreplicate is per LC-MS file
         sheet = "sample,spectra,condition,bioreplicate\nA,a1.mzML,ctrl,1\nA,a2.mzML,ctrl,2\n"
         self.assertEqual(self.replicates(sheet), ["1", "2"])
+
+
+class TestCondition(unittest.TestCase):
+    """factor value[condition]: the samplesheet condition, the SDRF's one experimental factor."""
+
+    def sdrf(self, samplesheet, **params):
+        with tempfile.TemporaryDirectory() as tmp:
+            sheet = Path(tmp) / "s.csv"
+            sheet.write_text(samplesheet)
+            out = Path(tmp) / "out.sdrf.tsv"
+            gs.generate_sdrf(str(sheet), {"organism": "Homo sapiens", **params}, str(out), str(FIXTURES / "test.fasta"))
+            with open(out, newline="") as fh:
+                return list(csv.reader(fh, delimiter="\t"))
+
+    def conditions(self, samplesheet, **params):
+        header, *rows = self.sdrf(samplesheet, **params)
+        self.assertEqual(header.count("factor value[condition]"), 1)
+        column = header.index("factor value[condition]")
+        return [row[column] for row in rows]
+
+    def test_factor_value_is_the_last_column(self):
+        header, *rows = self.sdrf("sample,spectra,condition\nA,a.mzML,ctrl\n")
+        self.assertEqual(header[-1], "factor value[condition]")
+        self.assertTrue(all(len(row) == len(header) for row in rows))
+
+    def test_given_condition_is_written_as_is(self):
+        sheet = "sample,spectra,condition\nA,a.mzML,ctrl\nB,b.mzML,10uM\nC,c.mzML,T\n"
+        self.assertEqual(self.conditions(sheet), ["ctrl", "10uM", "T"])
+
+    def test_blank_condition_is_the_sample_name(self):
+        # parseSamplesheet fills a blank condition with the sample name
+        self.assertEqual(self.conditions("sample,spectra,condition\nA,a.mzML,\nB,b.mzML,trt\n"), ["A", "trt"])
+        self.assertEqual(self.conditions("sample,spectra\nA,a.mzML\nB,b.mzML\n"), ["A", "B"])
+
+    def test_only_diann_inherits_a_condition_from_another_run(self):
+        sheet = "sample,spectra,condition,fraction\nA,a1.mzML,,1\nA,a2.mzML,ctrl,2\n"
+        self.assertEqual(self.conditions(sheet, per_sample_design=True), ["ctrl", "ctrl"])
+        self.assertEqual(self.conditions(sheet), ["A", "ctrl"])
+
+    def test_tmt_keeps_the_condition_for_each_channel(self):
+        sheet = "sample,spectra,label,condition\nA,plex.raw,TMT126,ctrl\nB,plex.raw,TMT127N,trt\nC,plex.raw,TMT127C,\n"
+        self.assertEqual(self.conditions(sheet), ["ctrl", "trt", "C"])

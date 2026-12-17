@@ -564,6 +564,10 @@ def groupResultsDir(files) {
  * another had two conditions, so two lines in the design's sample table, and QUANTMSUTILS_DIANN2MZTAB failed with
  * a pandas MergeError (quantms-utils diann2mztab.py joins that table on Run with validate="many_to_one").
  *
+ * Both workflows use the spectra file stem as the per-run ID. The experimental design
+ * groups runs by meta.sample. FragPipe combines channels from the same file before
+ * checking that the run IDs are unique.
+ *
  * @param input Samplesheet path (params.input)
  * @param schema Path to assets/schema_input.json
  * @param speclib_or_diann true when SpecLibGen or DIA-NN runs (see fragpipeGroup)
@@ -587,10 +591,10 @@ def parseSamplesheet(input, schema, speclib_or_diann, per_sample_design = false)
             given_condition[sample] = sample_cells.find { cells -> cells.condition != null }?.condition
         }
     }
-    return rows.collect { cells, spectra ->
+    def parsed = rows.collect { cells, spectra ->
         def condition = cells.condition != null ? cells.condition : given_condition[cells.sample]
         def meta = [
-            id:           cells.fraction ? "${cells.sample}_f${cells.fraction}".toString() : cells.sample,
+            id:           spectraStem(spectra),
             sample:       cells.sample,
             condition:    condition != null ? condition : cells.sample,
             label:        cells.label,
@@ -602,6 +606,35 @@ def parseSamplesheet(input, schema, speclib_or_diann, per_sample_design = false)
         ]
         [meta, spectra]
     }
+    return per_sample_design ? checkRunIds(parsed) : parsed
+}
+
+/**
+ * One file per run ID after any TMT channels have been combined. Two input directories
+ * or extensions can otherwise produce the same output paths.
+ */
+def checkRunIds(files) {
+    def seen = [:]
+    files.each { meta, spectra ->
+        if (seen.containsKey(meta.id)) {
+            error("Run ID '${meta.id}' is shared by '${seen[meta.id]}' and '${spectra}'. Give each spectra file a unique filename stem.")
+        }
+        seen[meta.id] = spectra
+    }
+    return files
+}
+
+/**
+ * Name of a samplesheet LC-MS file without its archive suffix (.gz, .tar, .tar.gz, .zip, as DECOMPRESS
+ * unpacks it) and its format extension: a1.mzML.gz -> a1, A.d.tar.gz -> A.
+ *
+ * @param spectra Samplesheet LC-MS file
+ * @return File stem
+ */
+def spectraStem(spectra) {
+    def name = spectra.name.replaceFirst(/\.(tar\.gz|tar|gz|zip)$/, '')
+    def dot = name.lastIndexOf('.')
+    return dot < 0 ? name : name.substring(0, dot)
 }
 
 /**
@@ -619,13 +652,9 @@ def uniqueSpectraFiles(rows) {
         if (file_metas.size() != 1) {
             error("Samplesheet rows for ${path} disagree on experiment/bioreplicate/fraction/data_type: ${file_metas}")
         }
-        [[id: file_rows[0][1].baseName] + file_metas[0], file_rows[0][1]]
+        [[id: spectraStem(file_rows[0][1])] + file_metas[0], file_rows[0][1]]
     }
-    def duplicate_ids = files.groupBy { item -> item[0].id }.findAll { _id, items -> items.size() > 1 }.keySet()
-    if (duplicate_ids) {
-        error("Different spectra files share a basename (FragPipe output names would collide): ${duplicate_ids}")
-    }
-    return files
+    return checkRunIds(files)
 }
 
 /**

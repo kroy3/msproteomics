@@ -12,6 +12,7 @@
  *   - log: msstats.log
  *   - versions: versions.yml (topic: versions)
  */
+
 process MSSTATSLFQ {
     tag "${msstats_csv_input.name}"
     label 'process_medium'
@@ -43,12 +44,14 @@ process MSSTATSLFQ {
 
     script:
     def args = task.ext.args ?: ''
+    def quotedContrasts = "'" + contrasts.toString().replace("'", "'\\''") + "'"
+    def quotedReference = "'" + ref_condition.toString().replace("'", "'\\''") + "'"
 
     """
     msstats_plfq.R \\
         ${msstats_csv_input} \\
-        "${contrasts}" \\
-        "${ref_condition}" \\
+        ${quotedContrasts} \\
+        ${quotedReference} \\
         ${remove_one_feat_prot} \\
         ${remove_few_measurements} \\
         ${feature_subset_protein} \\

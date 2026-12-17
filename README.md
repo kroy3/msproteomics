@@ -64,7 +64,8 @@ Sample2,/path/to/sample2.raw
 Sample3,/path/to/sample3.raw
 ```
 
-Optional columns: `condition` (TMT annotation / MSstats condition), `label` (TMT channel, e.g. TMT126), `fraction` (fraction number), `experiment` and `bioreplicate` (FragPipe grouping, see `docs/usage.md`).
+Both DIA-NN and FragPipe use the spectra filename stem as the run ID. Give each input file a unique stem.
+The [samplesheet guide](docs/usage.md#csv-samplesheet) explains the optional columns `condition`, `label`, `fraction`, `experiment`, `bioreplicate`, `technical_replicate` and `data_type`.
 
 Then run the pipeline:
 

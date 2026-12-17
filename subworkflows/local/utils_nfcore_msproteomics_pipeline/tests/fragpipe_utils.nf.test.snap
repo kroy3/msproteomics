@@ -110,7 +110,7 @@
             [
                 [
                     {
-                        "id": "bruker_dir",
+                        "id": "bruker",
                         "sample": "bruker_dir",
                         "condition": "bruker_dir",
                         "label": null,
@@ -124,7 +124,7 @@
                 ],
                 [
                     {
-                        "id": "dia_gz",
+                        "id": "dia",
                         "sample": "dia_gz",
                         "condition": "dia_gz",
                         "label": null,
@@ -152,7 +152,7 @@
                 ],
                 [
                     {
-                        "id": "bruker_tar",
+                        "id": "bruker2",
                         "sample": "bruker_tar",
                         "condition": "bruker_tar",
                         "label": null,

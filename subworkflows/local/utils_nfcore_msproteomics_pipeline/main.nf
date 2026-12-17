@@ -606,6 +606,10 @@ def generateSdrfBookkeeping(pipeline_params, organism) {
         fragment_mass_tolerance:   "${pipeline_params.fragment_mass_tolerance} ${pipeline_params.fragment_mass_tolerance_unit}",
         dissociation_method:       pipeline_params.dissociation_method ?: 'HCD'
     ]
+    // Match parseSamplesheet: only DIA-NN propagates a condition to other runs of the sample.
+    if (pipeline_params.mode == 'diann') {
+        params_map.per_sample_design = true
+    }
     return groovy.json.JsonOutput.toJson(params_map)
 }
 
