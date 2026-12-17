@@ -22,7 +22,7 @@
             },
             "condition": {
                 "type": "string",
-                "errorMessage": "Condition must be a string; it only fills the TMT annotation / MSstats condition fields and does not drive grouping",
+                "errorMessage": "Condition must be a string for the samplesheet SDRF, TMT annotation and MSstats design",
                 "meta": ["condition"]
             },
             "label": {

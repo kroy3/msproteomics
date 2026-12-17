@@ -190,17 +190,17 @@ class TestReplicate(unittest.TestCase):
 class TestCondition(unittest.TestCase):
     """factor value[condition]: the samplesheet condition, the SDRF's one experimental factor."""
 
-    def sdrf(self, samplesheet):
+    def sdrf(self, samplesheet, **params):
         with tempfile.TemporaryDirectory() as tmp:
             sheet = Path(tmp) / "s.csv"
             sheet.write_text(samplesheet)
             out = Path(tmp) / "out.sdrf.tsv"
-            gs.generate_sdrf(str(sheet), {"organism": "Homo sapiens"}, str(out), str(FIXTURES / "test.fasta"))
+            gs.generate_sdrf(str(sheet), {"organism": "Homo sapiens", **params}, str(out), str(FIXTURES / "test.fasta"))
             with open(out, newline="") as fh:
                 return list(csv.reader(fh, delimiter="\t"))
 
-    def conditions(self, samplesheet):
-        header, *rows = self.sdrf(samplesheet)
+    def conditions(self, samplesheet, **params):
+        header, *rows = self.sdrf(samplesheet, **params)
         self.assertEqual(header.count("factor value[condition]"), 1)
         column = header.index("factor value[condition]")
         return [row[column] for row in rows]
@@ -219,6 +219,11 @@ class TestCondition(unittest.TestCase):
         self.assertEqual(self.conditions("sample,spectra,condition\nA,a.mzML,\nB,b.mzML,trt\n"), ["A", "trt"])
         self.assertEqual(self.conditions("sample,spectra\nA,a.mzML\nB,b.mzML\n"), ["A", "B"])
 
-    def test_blank_row_takes_the_condition_its_sample_gives(self):
-        sheet = "sample,spectra,condition,fraction\nA,a1.mzML,ctrl,1\nA,a2.mzML,,2\n"
-        self.assertEqual(self.conditions(sheet), ["ctrl", "ctrl"])
+    def test_only_diann_inherits_a_condition_from_another_run(self):
+        sheet = "sample,spectra,condition,fraction\nA,a1.mzML,,1\nA,a2.mzML,ctrl,2\n"
+        self.assertEqual(self.conditions(sheet, per_sample_design=True), ["ctrl", "ctrl"])
+        self.assertEqual(self.conditions(sheet), ["A", "ctrl"])
+
+    def test_tmt_keeps_the_condition_for_each_channel(self):
+        sheet = "sample,spectra,label,condition\nA,plex.raw,TMT126,ctrl\nB,plex.raw,TMT127N,trt\nC,plex.raw,TMT127C,\n"
+        self.assertEqual(self.conditions(sheet), ["ctrl", "trt", "C"])
