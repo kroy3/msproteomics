@@ -64,7 +64,8 @@ The last column, `factor value[condition]`, records the experimental condition f
 DIA-NN uses the condition supplied on any row of the sample, falling back to the sample name if all rows are blank.
 FragPipe uses the sample name for each blank condition.
 
-In both modes, `comment[technical replicate]` records the samplesheet's `technical_replicate` for each row and defaults to `1` for each blank or missing value.
+Both modes include `comment[technical replicate]` when every samplesheet row provides a positive integer in `technical_replicate`.
+An absent or entirely blank column produces no technical replicate column in this file. Partially filled columns fail validation.
 This setting applies only to the samplesheet SDRF. FragPipe generates its separate `fragpipe/sdrf.tsv` from its manifest.
 
 <details markdown="1">

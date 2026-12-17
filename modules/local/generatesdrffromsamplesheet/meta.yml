@@ -14,7 +14,7 @@ tools:
 input:
   - samplesheet:
       type: file
-      description: CSV samplesheet with sample and spectra, and optional condition, label, fraction, bioreplicate and technical_replicate
+      description: CSV samplesheet with sample and spectra, and optional condition, label, fraction, bioreplicate and technical_replicate. Supply a positive technical_replicate on every row or leave the entire column blank to omit it from the SDRF.
       pattern: "*.csv"
   - params_json:
       type: string

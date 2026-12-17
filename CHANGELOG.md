@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `--save_reference` publishes the DIA-NN library and FragPipe database built by the pipeline to `<outdir>/proteome/`.
 - `--add_philosopher_decoy` and `--add_philosopher_contaminants` run FragPipe's database update (`philosopher database`) on `--database` before a FragPipe search.
 - Samplesheet columns `experiment`, `bioreplicate` and `data_type` set FragPipe's experiment, bioreplicate and data type per LC-MS file.
-- The optional samplesheet column `technical_replicate` sets `comment[technical replicate]` in the samplesheet SDRF for both modes. Each missing or blank value defaults to `1`.
+- Both modes omit `comment[technical replicate]` from the samplesheet SDRF when `technical_replicate` is absent or entirely blank. If you supply any numbers, enter a positive integer on every row. The pipeline reports files with missing numbers before processing starts.
 - The samplesheet `spectra` column accepts `.mzXML`, `.mgf` and `.mzBIN` files and `.gz`, `.tar`, `.tar.gz` and `.zip` archives (`DECOMPRESS` unpacks them in the DIA workflow).
 - `--tmt_type TMT35`.
 - FragPipe tools follow FragPipe 24.0's tool graph: `CHECKCENTROID`, `CHECKDBCONFIG`, iProphet (`PHILOSOPHERIPROPHET`), Abacus (`PHILOSOPHERABACUS`), matched-fragment export (`EXPORTMATCHEDFRAGMENTS`), write-sub-mzML second pass (`WRITESUBMZML`, `FRAGPIPESECONDPASS`), split-database calibration (`SORTFASTA`, `MSFRAGGERAPPLYCALIBRATION`), O-Pair scan pairing (`PAIRSCANS`), SAINTexpress input from IonQuant (`REPRINTTOSAINTINPUT`), FPOP coADAPTr (`FPOPCOADAPTR`) and DIA-NN quantification of a FragPipe spectral library (`DIANNFRAGPIPE`).

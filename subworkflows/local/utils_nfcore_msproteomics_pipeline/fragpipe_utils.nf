@@ -589,6 +589,13 @@ def parseSamplesheet(input, schema, speclib_or_diann, per_sample_design = false)
     def rows = samplesheetToList(input, schema).collect { row ->
         [row[0].collectEntries { key, value -> [key, value == [] ? null : value] }, row[1]]
     }
+    // The SDRF can omit this column, but an explicit injection number must be supplied for every row.
+    if (rows.any { cells, _spectra -> cells.technical_replicate != null }) {
+        def missing = rows.findAll { cells, _spectra -> cells.technical_replicate == null }.collect { row -> row[1] }
+        if (missing) {
+            error("Missing technical_replicate for ${missing.join(', ')}. Give a positive integer on every row or leave the entire column blank.")
+        }
+    }
     def given_condition = [:]
     if (per_sample_design) {
         rows.collect { cells, _spectra -> cells.sample }.unique().each { sample ->
