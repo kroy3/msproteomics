@@ -10,7 +10,7 @@ Files are published with `--publish_dir_mode` (default `copy`).
 In the FragPipe workflows the results directory takes the place of FragPipe's work directory: wherever FragPipe writes a file to its work directory root, the pipeline publishes it at the results root.
 Placeholders used below:
 
-- `<sample>`: the name of an LC-MS file without its extension.
+- `<sample>` is the run ID in both workflows. It is the LC-MS filename without the archive suffix and format extension, for example `run.01` for `run.01.mzML.gz`.
 - `<group>`: a FragPipe experiment/bioreplicate group (FragPipe's group folder in its work directory); the files of the blank group `""` are published at the top of the step directory, as FragPipe writes them to its work directory root.
 - `fragpipe`: the name of the run-level tasks in FragPipe mode (for example `ionquant/fragpipe/`).
 
@@ -59,6 +59,9 @@ Each FragPipe step is published only when the `.workflow` file runs that tool.
 ## Common outputs
 
 ### Samplesheet SDRF
+
+In both modes, `comment[technical replicate]` records the samplesheet's `technical_replicate` for each row and defaults to `1` for each blank or missing value.
+This setting applies only to the samplesheet SDRF. FragPipe generates its separate `fragpipe/sdrf.tsv` from its manifest.
 
 <details markdown="1">
 <summary>Output files</summary>

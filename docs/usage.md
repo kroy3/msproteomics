@@ -19,24 +19,54 @@ The pipeline accepts a CSV samplesheet describing your samples and their raw dat
 --input samplesheet.csv
 ```
 
-The samplesheet must contain the following columns:
+Only `sample` and `spectra` are required.
 
-| Column         | Description                                                                                                 | Required |
-| -------------- | ----------------------------------------------------------------------------------------------------------- | -------- |
-| `sample`       | Sample identifier; for TMT rows, the channel's sample name (`NA` excludes the channel)                      | Yes      |
-| `spectra`      | Path or URI to a .raw, .mzML or .dia file or a Bruker .d directory, optionally .gz/.tar/.tar.gz/.zip        | Yes      |
-| `condition`    | Experimental condition; fills the TMT annotation and MSstats condition fields (defaults to the sample name) | No       |
-| `label`        | Isobaric label channel (e.g., TMT126, TMT127N); leave empty for LFQ/DIA                                     | No       |
-| `fraction`     | Fraction number for fractionated experiments; leave empty for single-shot                                   | No       |
-| `experiment`   | FragPipe experiment name (the "Experiment" column of the FragPipe manifest)                                 | No       |
-| `bioreplicate` | FragPipe bioreplicate, an integer (the "Bioreplicate" column of the FragPipe manifest)                      | No       |
-| `data_type`    | FragPipe data type: `DDA`, `DDA+`, `DIA`, `DIA-Quant`, `DIA-Lib` or `GPF-DIA` (the manifest's 4th column)   | No       |
+| Column                | Description                                                                                                 | Required |
+| --------------------- | ----------------------------------------------------------------------------------------------------------- | -------- |
+| `sample`              | Sample identifier; for TMT rows, the channel's sample name (`NA` excludes the channel)                      | Yes      |
+| `spectra`             | Path or URI to a .raw, .mzML or .dia file or a Bruker .d directory, optionally .gz/.tar/.tar.gz/.zip        | Yes      |
+| `condition`           | Experimental condition; fills the TMT annotation and MSstats condition fields (defaults to the sample name) | No       |
+| `label`               | Isobaric label channel (e.g., TMT126, TMT127N); leave empty for LFQ/DIA                                     | No       |
+| `fraction`            | Fraction number for fractionated experiments; leave empty for single-shot                                   | No       |
+| `experiment`          | FragPipe experiment name (the "Experiment" column of the FragPipe manifest)                                 | No       |
+| `bioreplicate`        | FragPipe bioreplicate, an integer (the "Bioreplicate" column of the FragPipe manifest)                      | No       |
+| `technical_replicate` | Positive integer for this measurement in the samplesheet SDRF. Missing or blank values default to `1`.      | No       |
+| `data_type`           | FragPipe data type: `DDA`, `DDA+`, `DIA`, `DIA-Quant`, `DIA-Lib` or `GPF-DIA` (the manifest's 4th column)   | No       |
+
+DIA-NN and FragPipe use the spectra filename stem as the run ID (`meta.id`) for every input file, including single injections and fractions.
+The pipeline removes the archive suffix, if present, and the data format extension. For example, `run.01.mzML.gz` gives `run.01`.
+Each file needs a unique stem across the samplesheet, even when files are in different directories or have different extensions.
+FragPipe combines the TMT channel rows for a single file into one run.
+
+For example, if you injected sample `A` twice, you can record both technical replicates explicitly.
+
+```csv
+sample,spectra,condition,bioreplicate,technical_replicate
+A,/data/raw/a1.mzML,control,7,1
+A,/data/raw/a2.mzML,control,7,2
+```
+
+The runs are `a1` and `a2`. Both keep sample `A` and biological replicate `7`.
+The samplesheet SDRF records `1` and `2` in `comment[technical replicate]`.
+If you leave both cells blank or omit the column, both values are `1`. The pipeline never infers replicate numbers from filenames or row order.
+This column does not affect run IDs, fraction numbers, FragPipe groups or the MSstats experimental design.
 
 Compressed spectra and `.dia` files are for `--mode diann` only.
 In `--mode diann`, `condition` and `bioreplicate` are one value per sample: a value given on any of a sample's rows applies to all of them, and two different values stop the run before any file is converted.
 A blank `condition` is the sample name; `bioreplicate` is MSstats' `BioReplicate` (the subject a run measures).
 A sample without a `bioreplicate` is its own subject: it gets a number after the largest given `bioreplicate` (the sample's number when no sample gives one).
 Give two samples the same `bioreplicate` only when they measure the same subject (MSstats then treats a `bioreplicate` shared across conditions as a repeated-measures design).
+
+By default, MSstats compares every pair of conditions. Set `--ref_condition A` to compare each other condition with `A`.
+For explicit comparisons, use the samplesheet condition names and separate contrasts with a semicolon, as in `--contrasts 'B-A;C-A'`.
+MSstats uses the longest matching name, so `--contrasts 'WT-1 - KO-1'` compares `WT-1` with `KO-1` even if `WT` is also a condition.
+Use spaces around subtraction if the whole expression is itself a condition name.
+
+You can combine conditions with `+`, `-`, parentheses and numeric weights.
+For conditions `1`, `2` and `3`, `--contrasts '(2+3)/2-1'` compares the average of groups `2` and `3` with group `1`.
+A divisor is always a number. When both operands of `*` are numeric condition names, the first is the weight, so `2*3` means twice group `3`.
+Unknown conditions, malformed expressions and non-finite weights stop the MSstats step.
+
 `--mode fragpipe` takes `.raw`, `.mzML` and Bruker `.d` LC-MS files and stops with an error on anything else (FragPipe 24.0 itself reads no compressed files).
 Each Thermo `.raw` is converted to mzML with ThermoRawFileParser (`FRAGPIPE_RAW_TO_MZML`) before FragPipe runs, in both `--fragpipe_mode` values and the TMT label check: FragPipe never gets a `.raw`, because Thermo RawFileReader (batmass-io under Mono) misreads a staged symlink ("No open raw file", 0 scans). A Bruker `.d` goes to MSFragger as given (it needs the `.d` for ion mobility).
 FragPipe workflows group files like FragPipe's `InputLcmsFile.getGroup()`.
@@ -75,11 +105,11 @@ With every group blank, IonQuant runs without `--multidir`, and FragPipe refuses
 Example samplesheet (DIA or DDA LFQ, one group per biological replicate):
 
 ```csv
-sample,spectra,condition,label,fraction,experiment,bioreplicate
-Sample_A1,/data/raw/A1.raw,control,,,control,1
-Sample_A2,/data/raw/A2.raw,control,,,control,2
-Sample_B1,/data/raw/B1.raw,treated,,,treated,3
-Sample_B2,/data/raw/B2.raw,treated,,,treated,4
+sample,spectra,condition,label,fraction,experiment,bioreplicate,technical_replicate
+Sample_A1,/data/raw/A1.raw,control,,,control,1,1
+Sample_A2,/data/raw/A2.raw,control,,,control,2,1
+Sample_B1,/data/raw/B1.raw,treated,,,treated,3,1
+Sample_B2,/data/raw/B2.raw,treated,,,treated,4,1
 ```
 
 For TMT, one plex is one FragPipe group, so give every file of a plex the same `experiment` (and the same `bioreplicate`, or leave it blank).
@@ -94,14 +124,14 @@ No annotation is built when TMT-Integrator is disabled in the workflow file.
 Example samplesheet (TMT-6, one plex split over two fractions):
 
 ```csv
-sample,spectra,condition,label,fraction,experiment,bioreplicate
-Bridge,/data/raw/pool1_f1.raw,reference,TMT126,1,Pool1,
-Ctrl_1,/data/raw/pool1_f1.raw,control,TMT127N,1,Pool1,
-Ctrl_2,/data/raw/pool1_f1.raw,control,TMT128C,1,Pool1,
-Trt_1,/data/raw/pool1_f1.raw,treated,TMT129N,1,Pool1,
-Trt_2,/data/raw/pool1_f1.raw,treated,TMT130C,1,Pool1,
-NA,/data/raw/pool1_f1.raw,NA,TMT131N,1,Pool1,
-Bridge,/data/raw/pool1_f2.raw,reference,TMT126,2,Pool1,
+sample,spectra,condition,label,fraction,experiment,bioreplicate,technical_replicate
+Bridge,/data/raw/pool1_f1.raw,reference,TMT126,1,Pool1,,1
+Ctrl_1,/data/raw/pool1_f1.raw,control,TMT127N,1,Pool1,,1
+Ctrl_2,/data/raw/pool1_f1.raw,control,TMT128C,1,Pool1,,1
+Trt_1,/data/raw/pool1_f1.raw,treated,TMT129N,1,Pool1,,1
+Trt_2,/data/raw/pool1_f1.raw,treated,TMT130C,1,Pool1,,1
+NA,/data/raw/pool1_f1.raw,NA,TMT131N,1,Pool1,,1
+Bridge,/data/raw/pool1_f2.raw,reference,TMT126,2,Pool1,,1
 ```
 
 The remaining rows repeat the channels for `pool1_f2.raw` (see `assets/samplesheet_tmt.csv`).
@@ -207,7 +237,7 @@ The pipeline ships four built-in workflow files in `assets/`:
 | ----------------------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | `LFQ-MBR.workflow`            | DDA label-free quantification with match-between-runs          | MSFragger, MSBooster, Percolator, ProteinProphet, IonQuant                 |
 | `TMT-labelcheck-229.workflow` | TMT label check for TMT6/10/11 (mass 229 Da)                   | MSFragger, Percolator, ProteinProphet                                      |
-| `TMT-labelcheck-304.workflow` | TMT label check for TMTpro/16/18 (mass 304 Da)                 | MSFragger, Percolator, ProteinProphet                                      |
+| `TMT-labelcheck-304.workflow` | TMT label check for TMTpro/16/18/35 (mass 304 Da)              | MSFragger, Percolator, ProteinProphet                                      |
 | `TMT6.workflow`               | TMT6 quantification (`--tmt_mode quant`, `-profile test_tmtq`) | MSFragger, MSBooster, Percolator, ProteinProphet, IonQuant, TMT-Integrator |
 
 To create a custom `.workflow` file:
@@ -446,20 +476,24 @@ nextflow run nf-core/msproteomics -r 1.0.0 \
 
 ## Configuration Hierarchy
 
-The pipeline loads configuration files automatically based on the `--mode` parameter:
+Both `--mode diann` and `--mode fragpipe` use `nextflow.config` for pipeline defaults and profiles.
+The configuration includes the following files.
 
-**DIA workflows** (`--mode diann`):
+| File                                                | Purpose                                                                                                                                                  |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `conf/base.config`                                  | Sets CPU, memory and time limits for processes.                                                                                                          |
+| `nfcore_custom.config` under `--custom_config_base` | Loads institutional profiles when a base is configured. With `NXF_OFFLINE` set, Nextflow skips remote HTTP(S) bases but can still use a local directory. |
+| `conf/iproteomes.config`                            | Defines entries for `--proteome`. With `--iproteomes_ignore`, the pipeline loads `conf/iproteomes_ignored.config` instead.                               |
+| `conf/modules.config`                               | Sets process arguments and controls which output files the pipeline publishes.                                                                           |
 
-1. `nextflow.config` -- root config, always loaded
-2. `conf/base_configs/diann.config` -- DIA-NN computed params and helper functions
-3. `conf/variants/*.config` -- variant-specific overrides (e.g., diaphos) applied via `-c`
-4. `conf/instruments/*.config` -- instrument-specific overrides applied via `-c`
+Use `-profile` to select a container engine, an institutional profile or a test dataset.
+For example, `-profile test_dia,docker` runs the DIA test dataset with Docker.
+Use `-c` to override settings with a configuration file. For example, `conf/variants/diaphos.config` sets the phospho DIA search and larger cpus, memory and time for the `process_low`, `process_medium` and `process_high` labels (the DIA-NN steps keep the resources `conf/base.config` sets for them by name), and `conf/instruments/*.config` sets instrument-specific m/z ranges and mass accuracies.
+Parameters in `-params-file` override configuration defaults. Explicit command-line parameters take precedence over both.
 
-**FragPipe workflows** (`--mode fragpipe`):
-
-1. `nextflow.config` -- root config, always loaded (all params defined here)
-2. `--tmt_type` selects the TMT plex (TMT6, TMT10, TMT11, TMT16, TMT18, TMTPRO); the correct labelcheck workflow file is auto-selected
-3. `conf/instruments/*.config` -- instrument-specific overrides applied via `-c`
+In FragPipe mode, `--fragpipe_workflow` supplies the search and quantification settings.
+For `--tmt_mode labelcheck`, omit `--fragpipe_workflow` and choose the reagent with `--tmt_type`.
+The pipeline uses `assets/TMT-labelcheck-229.workflow` for `TMT6`, `TMT10` and `TMT11`, and `assets/TMT-labelcheck-304.workflow` for `TMT16`, `TMT18`, `TMT35` and `TMTPRO`.
 
 ## Input Files Are Never Written
 

@@ -124,6 +124,16 @@ def format_modifications(mod_string, mod_type):
     return [f"NT={m};MT={mod_type}" for m in mods] or [""]
 
 
+def technical_replicate(row):
+    """Keep each injection's explicit number. Missing or blank cells always give 1."""
+    value = (row.get("technical_replicate") or "").strip()
+    if not value:
+        return "1"
+    if not re.fullmatch(r"[0-9]+", value) or int(value) < 1:
+        sys.exit(f"ERROR: technical_replicate must be a positive integer, got '{value}' for {row['spectra']}")
+    return str(int(value))
+
+
 def given_bioreplicate(row):
     """The row's samplesheet bioreplicate as an integer string, or None when the cell is blank or absent."""
     cell = (row.get("bioreplicate") or "").strip()
@@ -208,6 +218,11 @@ def generate_sdrf(input_csv, params, output_path, database):
 
     # Biological replicate of each row (samplesheet bioreplicate, else one number per sample)
     assign_replicates(rows)
+    for row in rows:
+        row["_technical_replicate"] = technical_replicate(row)
+    if any(not (row.get("technical_replicate") or "").strip() for row in rows):
+        print("WARNING: Missing technical_replicate values default to 1 in the SDRF. "
+              "Specify the injection numbers explicitly for repeated measurements.", file=sys.stderr)
 
     # Extract experiment params
     # --organism / iProteome organism, else FragPipe's guess from the searched FASTA's OS= headers
@@ -256,7 +271,7 @@ def generate_sdrf(input_csv, params, output_path, database):
                 label_str,                                      # comment[label]
                 ARCHIVE_SUFFIX.sub("", os.path.basename(filepath)),  # comment[data file]
                 filepath,                                       # comment[file uri]
-                "1",                                            # comment[technical replicate]
+                row["_technical_replicate"],                    # comment[technical replicate]
                 fraction,                                       # comment[fraction identifier]
                 map_enzyme(enzyme),                             # comment[cleavage agent details]
                 instrument or "NT=mass spectrometer;AC=MS:1000031",  # comment[instrument]
