@@ -17,7 +17,7 @@ import json
 import os
 import re
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -191,6 +191,30 @@ def assign_replicates(rows, per_sample_design=False):
         row["_condition"] = factor or row["sample"]
 
 
+def assay_names(rows):
+    """One assay per input file, shared by all channels of a multiplexed run.
+
+    The pipeline checks file stems for uniqueness. Reserve those names first so
+    an unrelated single-file sample cannot take a different run's identifier.
+    """
+    stems = [os.path.splitext(ARCHIVE_SUFFIX.sub("", os.path.basename(row["spectra"])))[0] for row in rows]
+    by_run = Counter(stems)
+    by_sample = Counter(row["sample"] for row in rows)
+    names = []
+    seen = set()
+    for row, stem in zip(rows, stems):
+        sample = row["sample"]
+        # Keep the original name when sample and file correspond one-to-one.
+        assay = sample if by_run[stem] == by_sample[sample] == 1 and sample not in by_run else stem
+        label = row.get("label") or ""
+        key = (sample, assay, label)
+        if key in seen:
+            sys.exit(f"ERROR: Repeated SDRF sample, assay and label for {sample}, {row['spectra']}, {label}")
+        seen.add(key)
+        names.append(assay)
+    return names
+
+
 def generate_sdrf(input_csv, params, output_path, database):
     """
     Generate SDRF file from CSV samplesheet and experiment parameters.
@@ -241,12 +265,14 @@ def generate_sdrf(input_csv, params, output_path, database):
     mod_cells = format_modifications(fixed_mods, "fixed") + format_modifications(variable_mods, "variable")
     header = SDRF_COLUMNS[:MOD_COLUMN] + ["comment[modification parameters]"] * len(mod_cells) + SDRF_COLUMNS[MOD_COLUMN + 1:]
 
+    assays = assay_names(rows)
+
     # Write SDRF
     with open(output_path, "w", newline="") as f:
         writer = csv.writer(f, delimiter="\t")
         writer.writerow(header)
 
-        for row in rows:
+        for row, assay_name in zip(rows, assays):
             sample = row["sample"]
             filepath = row["spectra"]
             label = row.get("label", "")
@@ -267,7 +293,7 @@ def generate_sdrf(input_csv, params, output_path, database):
                 "not available",                                # characteristics[disease]
                 "not applicable",                               # characteristics[cell type]
                 replicate,                                      # characteristics[biological replicate]
-                sample,                                         # assay name
+                assay_name,                                     # assay name
                 "proteomic profiling by mass spectrometry",     # technology type
                 label_str,                                      # comment[label]
                 ARCHIVE_SUFFIX.sub("", os.path.basename(filepath)),  # comment[data file]

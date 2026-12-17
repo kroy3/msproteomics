@@ -61,6 +61,65 @@ class TestFraction(unittest.TestCase):
         self.assertEqual(self.fractions("sample,spectra\nA,a.mzML\n"), ["1"])
 
 
+class TestAssayName(unittest.TestCase):
+    """assay name: one per MS run; source name + assay name + comment[label] unique (SDRF-Proteomics row uniqueness)."""
+
+    def sdrf(self, samplesheet):
+        with tempfile.TemporaryDirectory() as tmp:
+            sheet = Path(tmp) / "s.csv"
+            sheet.write_text(samplesheet)
+            out = Path(tmp) / "out.sdrf.tsv"
+            gs.generate_sdrf(str(sheet), {"organism": "Homo sapiens"}, str(out), str(FIXTURES / "test.fasta"))
+            with open(out, newline="") as fh:
+                return list(csv.DictReader(fh, delimiter="\t"))
+
+    def assert_rows_unique(self, rows):
+        keys = [(r["source name"], r["assay name"], r["comment[label]"]) for r in rows]
+        self.assertEqual(len(keys), len(set(keys)), keys)
+
+    def test_one_file_per_sample_keeps_the_sample_name(self):
+        rows = self.sdrf("sample,spectra,condition\nA,a.mzML,ctrl\nB,b.mzML,trt\n")
+        self.assertEqual([r["assay name"] for r in rows], ["A", "B"])
+
+    def test_fractions_get_one_assay_name_each(self):
+        sheet = "sample,spectra,fraction\nA,/d/A_f1.mzML,1\nA,/d/A_f2.raw.gz,2\nB,b.mzML,1\n"
+        rows = self.sdrf(sheet)
+        self.assertEqual([r["assay name"] for r in rows], ["A_f1", "A_f2", "B"])
+        self.assert_rows_unique(rows)
+
+    def test_injections_get_one_assay_name_each(self):
+        rows = self.sdrf("sample,spectra,condition\nA,a1.mzML,ctrl\nA,a2.mzML,\n")
+        self.assertEqual([r["assay name"] for r in rows], ["a1", "a2"])
+        self.assert_rows_unique(rows)
+
+    def test_channels_of_one_file_share_one_assay(self):
+        # TMT: one row per channel, each its own label; source name + assay name + label is already unique
+        sheet = "sample,spectra,label\nS1,plex1.mzML,TMT126\nS2,plex1.mzML,TMT127N\n"
+        rows = self.sdrf(sheet)
+        self.assertEqual([r["source name"] for r in rows], ["S1", "S2"])
+        self.assertEqual([r["assay name"] for r in rows], ["plex1", "plex1"])
+        self.assert_rows_unique(rows)
+
+    def test_fractionated_tmt_keeps_one_assay_per_file(self):
+        rows = self.sdrf(
+            "sample,spectra,label,fraction\n"
+            "A,plex.1.d.tar.gz,TMT126,1\nB,plex.1.d.tar.gz,TMT127N,1\n"
+            "A,plex.2.raw,TMT126,2\nB,plex.2.raw,TMT127N,2\n"
+        )
+        self.assertEqual([row["assay name"] for row in rows], ["plex.1", "plex.1", "plex.2", "plex.2"])
+        self.assert_rows_unique(rows)
+
+    def test_single_sample_name_cannot_shadow_another_run(self):
+        data = ["A,run.1.mzML", "A,run.2.mzML", "run.1,other.mzML"]
+        for order in (data, data[::-1]):
+            rows = self.sdrf("sample,spectra\n" + "\n".join(order) + "\n")
+            self.assertEqual({r["assay name"] for r in rows}, {"run.1", "run.2", "other"})
+
+    def test_identical_sample_assay_and_label_are_rejected(self):
+        with self.assertRaisesRegex(SystemExit, "sample, assay and label"):
+            self.sdrf("sample,spectra,label\nA,p.raw,TMT126\nA,p.raw,TMT126\n")
+
+
 class TestDataFile(unittest.TestCase):
     """comment[data file] is the decompressed run file (what DIA-NN / FragPipe and qpx name the run)."""
 
