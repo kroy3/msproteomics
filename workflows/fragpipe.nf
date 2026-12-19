@@ -27,9 +27,11 @@ include { PMULTIQC as PMULTIQC_FRAGPIPE } from '../modules/bigbio/pmultiqc/main'
 // qpx export: FragPipe LFQ -> QPX Parquet + .h5mu/.h5ad; TMT-Integrator reports -> .h5mu/.h5ad
 include { QPXFRAGPIPE } from '../modules/local/qpxfragpipe/main'
 include { TMTANNDATA  } from '../modules/local/tmtanndata/main'
+// MSstats on label-free IonQuant's MSstats.csv (--fragpipe_msstats), the module --mode diann runs
+include { MSSTATSLFQ as MSSTATS } from '../modules/local/msstatslfq/main'
 
 // FragPipe utilities
-include { msfraggerConsoleLogs; sdrfAcquisitionMethods; subMzmlWeights; generateFragpipeManifest; fragpipeManifestEntries; parseSamplesheet; speclibOrDiannRuns; checkDiaPreprocessing; uniqueSpectraFiles; requireFragpipeLcmsFiles; tmtAnnotationLines; fragpipeWorkflowProperties; qpxFragpipeExport; pmultiqcFragpipeInputs } from '../subworkflows/local/utils_nfcore_msproteomics_pipeline/fragpipe_utils'
+include { msfraggerConsoleLogs; sdrfAcquisitionMethods; subMzmlWeights; generateFragpipeManifest; fragpipeManifestEntries; parseSamplesheet; speclibOrDiannRuns; checkDiaPreprocessing; uniqueSpectraFiles; requireFragpipeLcmsFiles; tmtAnnotationLines; fragpipeWorkflowProperties; qpxFragpipeExport; fragpipeMsstats; pmultiqcFragpipeInputs } from '../subworkflows/local/utils_nfcore_msproteomics_pipeline/fragpipe_utils'
 
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -72,6 +74,8 @@ workflow MSPROTEOMICS_FRAGPIPE {
     checkWorkflowDatabase(workflow_props, [resolveDatabase(proteome, params), fragpipe_database])
     // qpx export of this run: 'lfq' (QPXFRAGPIPE), 'tmt' (TMTANNDATA) or '' (none)
     def qpx_export = qpxFragpipeExport(params.skip_qpx_export, params.tmt_mode, workflow_props, spectra_files)
+    // MSstats on label-free IonQuant's MSstats.csv (--fragpipe_msstats); a TMT run or one without IonQuant stops here
+    def run_msstats = fragpipeMsstats(params.fragpipe_msstats, params.tmt_mode, workflow_props)
     // checks that can stop the run come before the first channel operator (see workflows/diann.nf)
     def db_channels = resolveFragPipeDatabaseChannels(proteome, params)
 
@@ -171,6 +175,14 @@ workflow MSPROTEOMICS_FRAGPIPE {
             }
             [[id: 'fragpipe'], abundance, config]
         }
+        // MSstats input: IonQuant's MSstats.csv in FragPipe's results/ (the work dir root)
+        ch_msstats_in = !run_msstats ? channel.empty() : ch_headless_files.map { results ->
+            def msstats_csv = results.find { result -> result.name == 'MSstats.csv' && result.parent.name == 'results' }
+            if (!msstats_csv) {
+                error("--fragpipe_msstats: FragPipe headless wrote no MSstats.csv in its results/, so MSstats cannot run. Rerun without --fragpipe_msstats.")
+            }
+            msstats_csv
+        }
         // pmultiqc: FragPipe's work dir root files and each group's directory
         ch_pmultiqc_files = FRAGPIPE_HEADLESS_WF.out.all_results.map { results ->
             def files = [results].flatten()
@@ -251,6 +263,8 @@ workflow MSPROTEOMICS_FRAGPIPE {
                 }
                 [[id: 'fragpipe'], abundance, config]
             }
+        // MSstats input: the label-free IonQuant pass's MSstats.csv
+        ch_msstats_in = !run_msstats ? channel.empty() : FRAGPIPE_PIPELINE.out.msstats.map { _meta, msstats_csv -> msstats_csv }
         // pmultiqc: the whole work dir of the last IonQuant pass (its combined_*.tsv, the blank group's tables and each
         // group's rewritten psm.tsv and ion.tsv, in FragPipe's layout), else each group's final Report directory;
         // with fragpipe.workflow and the manifest
@@ -322,6 +336,20 @@ workflow MSPROTEOMICS_FRAGPIPE {
                 .ifEmpty { error("qpx export: no TMT-Integrator results reached TMTANNDATA (TMT-Integrator or FragPipe headless emitted none). Rerun with --skip_qpx_export true.") }
                 .combine(ch_annotation)
                 .map { meta, abundance, config, annotation -> [meta, abundance, annotation, config] }
+        )
+    }
+    // MSstats (protein summaries and group comparisons) of FragPipe's MSstats.csv, with FragPipe's Condition and
+    // BioReplicate: the same module and options as --mode diann, published to <outdir>/msstats
+    if (run_msstats) {
+        MSSTATS(
+            ch_msstats_in.ifEmpty { error("--fragpipe_msstats: IonQuant wrote no MSstats.csv, so MSstats cannot run. Rerun without --fragpipe_msstats.") },
+            params.contrasts,
+            params.ref_condition ?: '',
+            params.msstats_remove_one_feat_prot,
+            params.msstatslfq_removeFewMeasurements,
+            params.msstatslfq_feature_subset_protein,
+            params.msstatslfq_quant_summary_method,
+            params.msstats_threshold
         )
     }
     // Proteomics QC report (pmultiqc FragPipe plugin); multiqc_config.yml is staged with the results (ext.args --config)

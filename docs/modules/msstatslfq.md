@@ -12,7 +12,7 @@ This module fits at the end of the DIA pipeline for downstream statistical analy
 
 | Channel                 | Type | Description                                           |
 | ----------------------- | ---- | ----------------------------------------------------- |
-| msstats_csv_input       | path | MSstats-formatted CSV from the DIA analysis           |
+| msstats_csv_input       | path | MSstats input: DIA `msstats_in.csv` or IonQuant's CSV |
 | contrasts               | val  | Pairwise comparisons or an explicit list of contrasts |
 | ref_condition           | val  | Reference condition, or an empty string if unset      |
 | remove_one_feat_prot    | val  | Whether to remove proteins with one feature           |
@@ -54,6 +54,8 @@ With `highQuality`, MSstats flags uninformative features and outliers. The pipel
 
 In `--mode diann`, `workflows/diann.nf` calls this module as `MSSTATS` unless `--skip_post_msstats` is set.
 The workflow supplies the CSV from `DIA_PROTEOMICS_ANALYSIS.out.msstats_in` and passes the seven pipeline parameters above as values.
+In `--mode fragpipe`, `workflows/fragpipe.nf` calls it as `MSSTATS` with `--fragpipe_msstats`, on the `MSstats.csv` of label-free IonQuant (`FRAGPIPE.out.msstats`) or of FragPipe headless (`results/MSstats.csv`), with the same seven parameters.
+`OpenMStoMSstatsFormat` reads IonQuant's `MSstats.csv` as it reads `msstats_in.csv`: on the FragPipe example of MSstatsConvert 1.16.0 it gives the same 66 feature rows and intensities as MSstats' `FragPipetoMSstatsFormat`, and the same log2FC and p-values (`tests/python/test_msstats_plfq_fragpipe.py`).
 
 ## References
 

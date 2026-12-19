@@ -46,6 +46,7 @@ FragPipe workflows (`--mode fragpipe`, including the TMT label check):
 - [Philosopher filter and report](#philosopher-filter-and-report) - FDR filtering and the PSM, ion, peptide and protein tables
 - [PTM-Shepherd and glyco analysis](#ptm-shepherd-and-glyco-analysis) - PTM-Shepherd, PairScans, O-Pair and MBG
 - [IonQuant](#ionquant) - label-free, MS1 and isobaric quantification
+- [MSstats](#msstats) - MSstats LFQ analysis of label-free IonQuant's `MSstats.csv` (`--fragpipe_msstats`)
 - [TMT-Integrator](#tmt-integrator) - TMT reports
 - [Spectral library and DIA-NN](#spectral-library-and-dia-nn) - EasyPQP library and DIA-NN quantification
 - [FPOP](#fpop) - FPOP quantification and coADAPTr
@@ -183,6 +184,7 @@ DIA variants (for example phospho) are applied with `-c conf/variants/*.config`.
 
 [MSstats](https://www.bioconductor.org/packages/release/bioc/html/MSstats.html) provides statistical analysis for quantitative proteomics experiments.
 It is skipped with `--skip_post_msstats`.
+In `--mode fragpipe`, `--fragpipe_msstats` runs the same step on the `MSstats.csv` of label-free IonQuant (pipeline mode) or of FragPipe headless (`fragpipe/results/MSstats.csv`); its files are named `MSstats_*`.
 
 ### IQ
 
@@ -403,6 +405,7 @@ With "Export matched fragments" (or FPOP coADAPTr), `psm.tsv` is the annotated (
   - `<group>/`: the group's tables with the quantified `psm.tsv`.
   - `reprint.spc.tsv`, `reprint.int.tsv`: REPRINT tables.
   - `filelist_ionquant.txt`, `modmasses_ionquant.txt`, `ionquant.log`: IonQuant inputs and log.
+  - `MSstats.csv`: IonQuant's MSstats input of the label-free pass, with FragPipe's Condition and BioReplicate (the input of [MSstats](#msstats) with `--fragpipe_msstats`).
 - `ionquant_ms1/fragpipe/`: IonQuant MS1 quantification of a TMT run (same layout).
 - `ionquant_isobaric/fragpipe/`: IonQuant isobaric quantification of a TMT run (same layout).
 

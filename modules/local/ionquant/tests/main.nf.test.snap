@@ -57,6 +57,7 @@
             ],
             "ionquant.IonQuant --perform-ms1quant 1 --perform-isoquant 0 --isotol 20.0 --isolevel 2 --isotype tmt10 --ionmobility 0 --site-reports 1 --msstats 1 --minexps 1 --mbr 1 --maxlfq 0 --requantify 1 --mztol 10 --imtol 0.05 --rttol 0.4 --minscans 3 --writeindex 0 --uniqueness 0 --multidir . --filelist filelist_ionquant.txt --modlist modmasses_ionquant.txt",
             [
+                "MSstats.csv",
                 "combined_ion.tsv",
                 "combined_modified_peptide.tsv",
                 "combined_peptide.tsv",
@@ -104,7 +105,7 @@
                 ]
             ]
         ],
-        "timestamp": "2026-10-14T19:41:27.273834974",
+        "timestamp": "2026-12-19T18:45:22.801660774",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "25.10.4"

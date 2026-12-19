@@ -1763,3 +1763,31 @@ def qpxFragpipeExport(skip, tmt_mode, workflow_props, spectra_files) {
     }
     return 'lfq'
 }
+
+/**
+ * Whether MSstats runs on the label-free IonQuant MSstats.csv of a FragPipe run (--fragpipe_msstats),
+ * checked before any task runs.
+ *
+ * FragPipe runs label-free IonQuant with --msstats 1 (CmdIonquant.java:178-202; parse_fragpipe_workflow.py
+ * _ionquant_head), so every workflow with ionquant.run-ionquant=true and no TMT-Integrator writes MSstats.csv
+ * with FragPipe's Condition and BioReplicate. TMT runs (TMT-Integrator, the TMT label check) quantify
+ * reporter ions, which MSstats LFQ does not model; a workflow without IonQuant writes no MSstats.csv.
+ * Either stops the run here instead of after the search.
+ *
+ * @param enabled        params.fragpipe_msstats
+ * @param tmt_mode       params.tmt_mode
+ * @param workflow_props FragPipe workflow properties (fragpipeWorkflowProperties)
+ * @return true when MSstats runs
+ */
+def fragpipeMsstats(enabled, tmt_mode, workflow_props) {
+    if (!enabled) {
+        return false
+    }
+    if (tmt_mode == 'labelcheck' || workflow_props.getProperty('tmtintegrator.run-tmtintegrator') == 'true') {
+        error("--fragpipe_msstats runs MSstats on label-free IonQuant results; this run is TMT (${tmt_mode == 'labelcheck' ? '--tmt_mode labelcheck' : 'tmtintegrator.run-tmtintegrator=true'}). Rerun without --fragpipe_msstats.")
+    }
+    if (workflow_props.getProperty('ionquant.run-ionquant') != 'true') {
+        error("--fragpipe_msstats needs label-free IonQuant, which writes MSstats.csv, but the .workflow file does not set ionquant.run-ionquant=true. Set it, or rerun without --fragpipe_msstats.")
+    }
+    return true
+}
