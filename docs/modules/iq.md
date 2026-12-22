@@ -5,11 +5,16 @@ Protein quantification using the iq R package with MaxLFQ algorithm.
 ## Description
 
 IQ runs the `iq` R package to perform MaxLFQ protein quantification from DIA-NN report output.
-The R template `templates/iq.r` removes the rows of every protein group with a member accession that matches a nonempty contaminant pattern.
-It splits `Protein.Group` on `;` and matches the pattern, a regular expression, against each accession, so `^contaminant_` selects accessions that start with the prefix and a group that shares one member with a contaminant is removed as well (as `is_contaminant` in `bin/qpx_export_lib.py`).
-DIA-NN keeps the FASTA accession with its prefix in `Protein.Group` (`contaminant_P20700`, `contaminant_sp|P08238|HS90B_HUMAN`), while `Genes` holds the `GN=` gene name or the first word of the description, so the pattern is not matched there.
-The task log reports how many rows and protein groups the pattern removes.
-It applies the precursor and protein-group thresholds to both run and library q-values.
+DIA-NN reports protein accessions in `Protein.Group` and gene names in `Genes`.
+IQ splits `Protein.Group` on `;` and checks each accession against the case-sensitive R regular expression `--contaminant_pattern`.
+If any member matches, IQ excludes all rows of that group before MaxLFQ, including groups that also contain an unmarked protein.
+For example, `^contaminant_` removes `O43491;contaminant_P99999`. The default `contaminant_` matches anywhere in an accession. An empty pattern disables this filter.
+The task log reports how many rows and groups the filter removes.
+
+This setting affects only IQ. The DIA-NN report and the MSstats input remain unchanged.
+The QPX export independently flags groups with a member starting with `contaminant_`, `contam_` or `cont_` (case-insensitive) and retains them.
+
+IQ applies the precursor and protein-group thresholds to both run and library q-values.
 If no row passes these thresholds, IQ writes a header-only `maxlfq.tsv`.
 
 ## Inputs
@@ -45,4 +50,5 @@ Used in the DIA workflow (`workflows/diann.nf`, `--mode diann`) for MaxLFQ prote
 
 ## References
 
+- [DIA-NN report columns](https://github.com/vdemichev/DiaNN#main-output-reference)
 - [iq R package GitHub](https://github.com/tvpham/iq)

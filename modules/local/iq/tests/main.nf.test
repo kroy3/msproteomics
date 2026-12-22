@@ -136,6 +136,31 @@ nextflow_process {
         }
     }
 
+    test("iq - a literal pipe in the pattern selects only prefixed UniProt entries") {
+        tag "integration"
+
+        when {
+            process {
+                """
+                input[0] = file("\${projectDir}/modules/local/iq/tests/diann_report_contaminants.tsv", checkIfExists: true)
+                input[1] = 0.01
+                input[2] = 0.05
+                input[3] = '^contaminant_sp\\\\|'
+                """
+            }
+        }
+
+        then {
+            def groups = path(process.out.maxlfq[0]).readLines().drop(1).collect { line -> line.split('\t')[0] }
+            assertAll (
+                { assert process.success },
+                { assert groups.size() == 8 },
+                { assert groups.findAll { it.startsWith('contaminant_') }.toSet() ==
+                    ['contaminant_P20700', 'contaminant_P30101'].toSet() }
+            )
+        }
+    }
+
     test("iq - empty contaminant_pattern keeps contaminant groups") {
         tag "integration"
 

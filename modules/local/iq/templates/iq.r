@@ -11,7 +11,7 @@ library(readr)
 report <- file.path("${report_path}")
 q <- as.numeric("${q}")
 pg.q <- as.numeric("${pgq}")
-contaminant_pattern <- "${contaminant_pattern}"
+contaminant_pattern <- ${groovy.json.JsonOutput.toJson(contaminant_pattern)}
 
 SAMPLE_ID <- "Run"
 PRIMARY_ID <- "Protein.Group"
@@ -23,12 +23,8 @@ if (nrow(df) == 0) {
     stop(paste0("ERROR: IQ: DIA-NN report '", report, "' has no rows; DIA-NN identified nothing"))
 }
 if (contaminant_pattern != "") {
-    # Remove contaminant protein groups. DIA-NN keeps a contaminant's FASTA accession, prefix
-    # included, in Protein.Group and Protein.Ids ("contaminant_P20700",
-    # "contaminant_sp|P08238|HS90B_HUMAN"). Genes holds the GN= gene name or, for a header DIA-NN
-    # does not parse as UniProt, the first word of the description ("Lamin-B1", "Heat"), so the
-    # pattern never reaches it there. A group is a contaminant when any of its ';'-separated
-    # members matches, as is_contaminant in bin/qpx_export_lib.py.
+    # Match the DIA-NN group used by MaxLFQ. Genes contains annotations, not accessions.
+    # A hit on any member excludes the whole group, even when the first member is unmarked.
     is_contaminant <- vapply(
         strsplit(as.character(df\$Protein.Group), ";", fixed = TRUE),
         function(members) any(grepl(contaminant_pattern, members)),
