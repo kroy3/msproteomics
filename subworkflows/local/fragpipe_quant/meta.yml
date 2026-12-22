@@ -77,7 +77,7 @@ output:
       type: channel
       description: |
         MSstats input of the label-free IonQuant pass (--msstats 1), with FragPipe's Condition and BioReplicate.
-        Structure: [ val(meta), path(MSstats.csv) ]
+        Structure: [ val(meta), path({msstats.csv,MSstats.csv}) ]
   - experiment_annotation:
       type: channel
       description: |

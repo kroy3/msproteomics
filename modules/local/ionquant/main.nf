@@ -34,7 +34,7 @@ process IONQUANT {
     tuple val(meta), path("${prefix}/combined_modified_peptide.tsv"), emit: combined_modified_peptide, optional: true
     tuple val(meta), path("${prefix}/combined_site_*.tsv") , emit: combined_site, optional: true
     // MSstats input of a label-free pass (--msstats 1, CmdIonquant.java:178-202): FragPipe's Condition and BioReplicate
-    tuple val(meta), path("${prefix}/MSstats.csv")        , emit: msstats, optional: true
+    tuple val(meta), path("${prefix}/{msstats.csv,MSstats.csv}"), emit: msstats, optional: true
     tuple val(meta), path("${prefix}/*.tsv")              , emit: all_tsv, optional: true
     tuple val(meta), path("experiment_annotation.tsv")    , emit: experiment_annotation, optional: true
     // IonQuant also writes the REPRINT tables of the work dir; SAINTexpress reads them (CmdSaintExpress.java:59)
@@ -101,9 +101,9 @@ ${ionquantCollect(prefix, root_group_dir, run.named_groups)}
     def write_modlist = modmasses instanceof List
     // The logged command omits the machine-dependent java, licence and --threads arguments
     def stub_argv = ['ionquant.IonQuant'] + run.args + ['--filelist', 'filelist_ionquant.txt'] + (write_modlist ? ['--modlist', 'modmasses_ionquant.txt'] : [])
-    // IonQuant writes MSstats.csv only with --msstats 1
+    // IonQuant writes msstats.csv only with --msstats 1
     def cli_words = config_cli.toString().tokenize()
-    def msstats_csv = cli_words.indexOf('--msstats') >= 0 && cli_words[cli_words.indexOf('--msstats') + 1] == '1' ? 'MSstats.csv' : ''
+    def msstats_csv = cli_words.indexOf('--msstats') >= 0 && cli_words[cli_words.indexOf('--msstats') + 1] == '1' ? 'msstats.csv' : ''
     """
     ${rawLinkCopies(spec_files)}
     mkdir -p ${prefix}

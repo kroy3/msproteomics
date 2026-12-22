@@ -1765,13 +1765,13 @@ def qpxFragpipeExport(skip, tmt_mode, workflow_props, spectra_files) {
 }
 
 /**
- * Whether MSstats runs on the label-free IonQuant MSstats.csv of a FragPipe run (--fragpipe_msstats),
+ * Whether MSstats runs on the label-free IonQuant msstats.csv of a FragPipe run (--fragpipe_msstats),
  * checked before any task runs.
  *
  * FragPipe runs label-free IonQuant with --msstats 1 (CmdIonquant.java:178-202; parse_fragpipe_workflow.py
- * _ionquant_head), so every workflow with ionquant.run-ionquant=true and no TMT-Integrator writes MSstats.csv
- * with FragPipe's Condition and BioReplicate. TMT runs (TMT-Integrator, the TMT label check) quantify
- * reporter ions, which MSstats LFQ does not model; a workflow without IonQuant writes no MSstats.csv.
+ * _ionquant_head). Its msstats.csv carries FragPipe's Condition and BioReplicate.
+ * TMT runs (TMT-Integrator, the TMT label check) quantify
+ * reporter ions, which MSstats LFQ does not model; a workflow without IonQuant writes no msstats.csv.
  * Either stops the run here instead of after the search.
  *
  * @param enabled        params.fragpipe_msstats
@@ -1787,7 +1787,19 @@ def fragpipeMsstats(enabled, tmt_mode, workflow_props) {
         error("--fragpipe_msstats runs MSstats on label-free IonQuant results; this run is TMT (${tmt_mode == 'labelcheck' ? '--tmt_mode labelcheck' : 'tmtintegrator.run-tmtintegrator=true'}). Rerun without --fragpipe_msstats.")
     }
     if (workflow_props.getProperty('ionquant.run-ionquant') != 'true') {
-        error("--fragpipe_msstats needs label-free IonQuant, which writes MSstats.csv, but the .workflow file does not set ionquant.run-ionquant=true. Set it, or rerun without --fragpipe_msstats.")
+        error("--fragpipe_msstats needs label-free IonQuant, which writes msstats.csv, but the .workflow file does not set ionquant.run-ionquant=true. Set it, or rerun without --fragpipe_msstats.")
     }
     return true
+}
+
+/**
+ * Both processes capture only the two accepted filenames in the output root.
+ * Nextflow returns a list if both spellings exist. Never pick one arbitrarily.
+ */
+def fragpipeMsstatsFile(files) {
+    def candidates = [files].flatten()
+    if (candidates.size() != 1) {
+        error("--fragpipe_msstats: IonQuant produced both msstats.csv and MSstats.csv. Expected exactly one MSstats input.")
+    }
+    return candidates[0]
 }

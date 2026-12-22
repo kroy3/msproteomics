@@ -453,8 +453,38 @@ nextflow_function {
         then {
             assertAll(
                 { assert function.failed },
-                { assert (function.stdout + function.stderr).any { line -> line.contains('--fragpipe_msstats needs label-free IonQuant, which writes MSstats.csv, but the .workflow file does not set ionquant.run-ionquant=true') } : (function.stdout + function.stderr).join('\\n') }
+                { assert (function.stdout + function.stderr).any { line -> line.contains('--fragpipe_msstats needs label-free IonQuant, which writes msstats.csv, but the .workflow file does not set ionquant.run-ionquant=true') } : (function.stdout + function.stderr).join('\\n') }
             )
+        }
+    }
+
+    test("fragpipeMsstatsFile - accepts the legacy spelling") {
+        function "fragpipeMsstatsFile"
+        when {
+            function {
+                """
+                input[0] = file('/results/MSstats.csv')
+                """
+            }
+        }
+        then {
+            assert function.success
+            assert function.result.toString().endsWith('/results/MSstats.csv')
+        }
+    }
+
+    test("fragpipeMsstatsFile - rejects ambiguous IonQuant output") {
+        function "fragpipeMsstatsFile"
+        when {
+            function {
+                """
+                input[0] = [file('/results/MSstats.csv'), file('/results/msstats.csv')]
+                """
+            }
+        }
+        then {
+            assert function.failed
+            assert (function.stdout + function.stderr).any { line -> line.contains('IonQuant produced both msstats.csv and MSstats.csv') }
         }
     }
 }

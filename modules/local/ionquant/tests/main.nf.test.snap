@@ -57,7 +57,6 @@
             ],
             "ionquant.IonQuant --perform-ms1quant 1 --perform-isoquant 0 --isotol 20.0 --isolevel 2 --isotype tmt10 --ionmobility 0 --site-reports 1 --msstats 1 --minexps 1 --mbr 1 --maxlfq 0 --requantify 1 --mztol 10 --imtol 0.05 --rttol 0.4 --minscans 3 --writeindex 0 --uniqueness 0 --multidir . --filelist filelist_ionquant.txt --modlist modmasses_ionquant.txt",
             [
-                "MSstats.csv",
                 "combined_ion.tsv",
                 "combined_modified_peptide.tsv",
                 "combined_peptide.tsv",
@@ -67,6 +66,7 @@
                 "ion.tsv",
                 "ionquant.log",
                 "modmasses_ionquant.txt",
+                "msstats.csv",
                 "reprint.int.tsv",
                 "reprint.spc.tsv",
                 "treated_1"

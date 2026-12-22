@@ -1,5 +1,5 @@
-// MSstats of MSPROTEOMICS_FRAGPIPE (stub), see fragpipeMsstats: --fragpipe_msstats sends the MSstats.csv of
-// label-free IonQuant (pipeline mode) or of FragPipe headless (results/MSstats.csv) to MSSTATS, the module
+// MSstats of MSPROTEOMICS_FRAGPIPE (stub), see fragpipeMsstats: --fragpipe_msstats sends the msstats.csv of
+// label-free IonQuant (pipeline mode) or of FragPipe headless (results/msstats.csv) to MSSTATS, the module
 // --mode diann runs; a TMT run stops before any task.
 
 nextflow_workflow {
@@ -21,7 +21,7 @@ nextflow_workflow {
     }
     def succeeded = { trace -> trace.succeeded()*.name.collect { name -> name.replaceAll(/ \(.*\)$/, '') }.unique().sort() }
 
-    test("msstats - pipeline mode LFQ runs MSstats on IonQuant's MSstats.csv") {
+    test("msstats - pipeline mode LFQ runs MSstats on IonQuant's msstats.csv") {
         options "-stub"
         tag "stub"
 
@@ -44,13 +44,13 @@ nextflow_workflow {
             assertAll(
                 { assert workflow.success },
                 { assert succeeded(workflow.trace).contains('MSPROTEOMICS_FRAGPIPE:MSSTATS') : succeeded(workflow.trace) },
-                { assert staged(outputDir, 'MSSTATS') == ['MSstats.csv', 'msstats.log', 'msstats_results.csv', 'versions.yml'] : staged(outputDir, 'MSSTATS') },
+                { assert staged(outputDir, 'MSSTATS') == ['msstats.csv', 'msstats.log', 'msstats_results.csv', 'versions.yml'] : staged(outputDir, 'MSSTATS') },
                 { assert new File("${outputDir}/msstats").list().sort() == ['msstats.log', 'msstats_results.csv'] }
             )
         }
     }
 
-    test("msstats - headless mode LFQ runs MSstats on FragPipe's results/MSstats.csv") {
+    test("msstats - headless mode LFQ runs MSstats on FragPipe's results/msstats.csv") {
         options "-stub"
         tag "stub"
 
@@ -72,7 +72,7 @@ nextflow_workflow {
         then {
             assertAll(
                 { assert workflow.success },
-                { assert staged(outputDir, 'MSSTATS').contains('MSstats.csv') : staged(outputDir, 'MSSTATS') },
+                { assert staged(outputDir, 'MSSTATS').contains('msstats.csv') : staged(outputDir, 'MSSTATS') },
                 { assert new File("${outputDir}/msstats").list().sort() == ['msstats.log', 'msstats_results.csv'] }
             )
         }

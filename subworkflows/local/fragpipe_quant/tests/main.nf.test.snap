@@ -76,7 +76,6 @@
                         "id": "fragpipe"
                     },
                     [
-                        "MSstats.csv",
                         "combined_ion.tsv",
                         "combined_modified_peptide.tsv",
                         "combined_peptide.tsv",
@@ -87,6 +86,7 @@
                         "ion.tsv",
                         "ionquant.log",
                         "modmasses_ionquant.txt",
+                        "msstats.csv",
                         "reprint.int.tsv",
                         "reprint.spc.tsv"
                     ]

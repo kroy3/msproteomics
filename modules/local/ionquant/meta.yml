@@ -119,10 +119,10 @@ output:
     - - "meta":
           type: map
           description: "Groovy Map containing sample information"
-      - "${prefix}/MSstats.csv":
+      - "${prefix}/{msstats.csv,MSstats.csv}":
           type: file
           description: "MSstats input of a label-free pass (--msstats 1), with FragPipe's Condition and BioReplicate"
-          pattern: "MSstats.csv"
+          pattern: "{msstats.csv,MSstats.csv}"
   all_tsv:
     - - "meta":
           type: map
